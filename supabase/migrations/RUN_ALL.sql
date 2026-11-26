@@ -632,3 +632,10 @@ create policy "Public read homepage complete look"
 insert into public.schema_migrations (id) values ('015_homepage_complete_look')
 on conflict (id) do nothing;
 
+-- 016 set colour variants (also in 016_set_colour_variants.sql)
+alter table public.product_sets
+  add column if not exists colour_variants jsonb not null default '[]'::jsonb;
+
+insert into public.schema_migrations (id) values ('016_set_colour_variants')
+on conflict (id) do nothing;
+

@@ -1,12 +1,60 @@
 'use client';
 
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import AppImage from '@/components/AppImage';
+import VariantDropdown from '@/components/VariantDropdown';
 import { money } from '@/lib/format';
+import { sortByColourPriority } from '@/lib/catalog/color-order';
+
+function galleryForColour(colour, fallbackGallery = [], fallbackHero = '') {
+  const fromColour = Array.isArray(colour?.gallery)
+    ? colour.gallery
+        .map((g) => (typeof g === 'string' ? g : g?.url))
+        .filter(Boolean)
+    : [];
+  const hero = String(colour?.heroUrl || '').trim();
+  const list = [...(hero ? [hero] : []), ...fromColour, ...fallbackGallery, fallbackHero]
+    .map((u) => String(u || '').trim())
+    .filter(Boolean);
+  return [...new Set(list)];
+}
 
 export default function SetCard({ set, index = 0, className = '' }) {
   const href = set.href || `/sets/${set.slug}`;
   const pieceCount = Array.isArray(set.members) ? set.members.length : 0;
+
+  const colourVariants = useMemo(() => {
+    const raw = Array.isArray(set.colourVariants) ? set.colourVariants : [];
+    const normalized = raw
+      .map((c, i) => ({
+        slug: String(c.id || c.slug || `colour-${i}`),
+        label: c.label || c.colorLabel || `Colour ${i + 1}`,
+        swatch: c.swatch || c.colorSwatch || '#C5C5C5',
+        heroUrl: c.heroUrl || '',
+        gallery: c.gallery || [],
+        isPrimary: c.isPrimary === true,
+      }))
+      .filter((c) => c.label);
+    return sortByColourPriority(normalized, (c) => c.label);
+  }, [set.colourVariants]);
+
+  const defaultSlug = colourVariants[0]?.slug || '';
+  const [activeSlug, setActiveSlug] = useState(defaultSlug);
+  const [previewSlug, setPreviewSlug] = useState(null);
+
+  useEffect(() => {
+    setActiveSlug(colourVariants[0]?.slug || '');
+    setPreviewSlug(null);
+  }, [set.slug, colourVariants[0]?.slug]);
+
+  const displaySlug = previewSlug || activeSlug;
+  const activeColour =
+    colourVariants.find((c) => c.slug === displaySlug) || colourVariants[0] || null;
+
+  const fallbackGallery = Array.isArray(set.gallery) ? set.gallery : [];
+  const images = galleryForColour(activeColour, fallbackGallery, set.image);
+  const image = images[0] || set.image || '';
 
   return (
     <article
@@ -17,7 +65,8 @@ export default function SetCard({ set, index = 0, className = '' }) {
       <Link href={href} className="block" aria-label={`View ${set.name}`}>
         <div className="relative isolate aspect-square overflow-hidden bg-white">
           <AppImage
-            src={set.image}
+            key={image}
+            src={image}
             alt={set.name}
             fill
             className="object-contain object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:group-hover:scale-[1.03]"
@@ -53,6 +102,20 @@ export default function SetCard({ set, index = 0, className = '' }) {
             </span>
           ) : null}
         </p>
+
+        {colourVariants.length > 1 ? (
+          <div className="mt-2 flex justify-center px-0.5 md:mt-2.5">
+            <VariantDropdown
+              variants={colourVariants}
+              value={activeSlug || colourVariants[0]?.slug}
+              onChange={(slug) => {
+                setActiveSlug(slug);
+                setPreviewSlug(null);
+              }}
+              onPreview={setPreviewSlug}
+            />
+          </div>
+        ) : null}
       </div>
     </article>
   );

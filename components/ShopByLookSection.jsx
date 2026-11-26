@@ -25,6 +25,7 @@ export default async function ShopByLookSection() {
         pieceCount: Array.isArray(set.members) ? set.members.length : 0,
         badge: set.badge || '',
         outOfStock: set.outOfStock,
+        colourVariants: set.colourVariants || [],
         members: (set.members || []).map((m) => ({
           slug: m.slug,
           name: m.name,

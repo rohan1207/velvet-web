@@ -2,6 +2,11 @@ import { createAdminSupabase } from '@/lib/supabase';
 import { normalizeShipping } from '@/lib/shipping';
 import { slugify } from '@/lib/format';
 import { normalizeGallery } from '@/lib/catalog';
+import {
+  colourLabelSummary,
+  normalizeColourVariants,
+  resolveSetColourVariants,
+} from '@/lib/set-colours';
 
 function mapItemRow(row) {
   const family = row.product_families || null;
@@ -53,6 +58,15 @@ function computeFromItems(items, priceOverride) {
 function mapSetRow(row, items = []) {
   const mappedItems = items.map(mapItemRow);
   const computed = computeFromItems(mappedItems, row.price_override);
+  const colourVariants = resolveSetColourVariants(row);
+  const primaryColour =
+    colourVariants.find((c) => c.isPrimary) || colourVariants[0] || null;
+  const gallery = normalizeGallery(row.gallery);
+  const heroUrl =
+    String(row.hero_url || '').trim() ||
+    primaryColour?.heroUrl ||
+    gallery[0]?.url ||
+    '';
   return {
     id: row.id,
     setCode: row.set_code || '',
@@ -62,11 +76,12 @@ function mapSetRow(row, items = []) {
     material: row.material || '',
     design: row.design || '',
     typeLabel: row.type_label || '',
-    colour: row.colour || '',
+    colour: row.colour || colourLabelSummary(colourVariants),
+    colourVariants,
     setSku: row.set_sku || '',
     priceOverride: row.price_override,
-    heroUrl: row.hero_url || '',
-    gallery: normalizeGallery(row.gallery),
+    heroUrl,
+    gallery,
     shipping: normalizeShipping(row.shipping),
     badge: row.badge || '',
     status: row.status || 'draft',
@@ -196,9 +211,19 @@ export async function upsertSet(payload) {
   let slug = String(payload.slug || slugify(name)).trim() || slugify(name);
   slug = slugify(slug);
 
+  const colourVariants = normalizeColourVariants(payload.colourVariants);
+  const primaryColour =
+    colourVariants.find((c) => c.isPrimary && c.heroUrl) ||
+    colourVariants.find((c) => c.heroUrl) ||
+    colourVariants[0] ||
+    null;
+
   const gallery = normalizeGallery(payload.gallery);
   const heroUrl =
-    String(payload.heroUrl || '').trim() || gallery[0]?.url || '';
+    String(payload.heroUrl || '').trim() ||
+    primaryColour?.heroUrl ||
+    gallery[0]?.url ||
+    '';
 
   const priceOverrideRaw = payload.priceOverride;
   const priceOverride =
@@ -208,6 +233,9 @@ export async function upsertSet(payload) {
       ? null
       : Math.max(0, Math.round(Number(priceOverrideRaw) || 0));
 
+  const colour =
+    String(payload.colour || '').trim() || colourLabelSummary(colourVariants);
+
   const row = {
     set_code: String(payload.setCode || '').trim() || null,
     slug,
@@ -216,7 +244,8 @@ export async function upsertSet(payload) {
     material: String(payload.material || '').trim(),
     design: String(payload.design || '').trim(),
     type_label: String(payload.typeLabel || '').trim(),
-    colour: String(payload.colour || '').trim(),
+    colour,
+    colour_variants: colourVariants,
     set_sku: String(payload.setSku || '').trim(),
     price_override: priceOverride,
     hero_url: heroUrl,

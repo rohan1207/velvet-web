@@ -1,14 +1,16 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import AppImage from '@/components/AppImage';
 import ProductCard from '@/components/ProductCard';
 import SetCard from '@/components/SetCard';
 import NotifyMeButton from '@/components/NotifyMeButton';
+import VariantDropdown from '@/components/VariantDropdown';
 import { money } from '@/lib/format';
 import { useStore } from '@/context/StoreContext';
 import { ProductPageNotes } from '@/components/ProductNotes';
+import { sortByColourPriority } from '@/lib/catalog/color-order';
 
 function pushUnique(list, seen, src, meta) {
   const url = typeof src === 'string' ? src.trim() : String(src?.url || src?.src || '').trim();
@@ -23,6 +25,32 @@ export default function SetExperience({ set, otherSets = [] }) {
   const [notice, setNotice] = useState('');
   const [activeImg, setActiveImg] = useState(0);
   const piecesRef = useRef(null);
+
+  const colourVariants = useMemo(() => {
+    const raw = Array.isArray(set.colourVariants) ? set.colourVariants : [];
+    const normalized = raw
+      .map((c, i) => ({
+        slug: String(c.id || c.slug || `colour-${i}`),
+        label: c.label || c.colorLabel || `Colour ${i + 1}`,
+        swatch: c.swatch || c.colorSwatch || '#C5C5C5',
+        heroUrl: c.heroUrl || '',
+        gallery: c.gallery || [],
+      }))
+      .filter((c) => c.label);
+    return sortByColourPriority(normalized, (c) => c.label);
+  }, [set.colourVariants]);
+
+  const [activeColourSlug, setActiveColourSlug] = useState(
+    () => colourVariants[0]?.slug || '',
+  );
+
+  useEffect(() => {
+    setActiveColourSlug(colourVariants[0]?.slug || '');
+    setActiveImg(0);
+  }, [set.slug, colourVariants[0]?.slug]);
+
+  const activeColour =
+    colourVariants.find((c) => c.slug === activeColourSlug) || colourVariants[0] || null;
 
   const memberProducts = useMemo(() => {
     const all = catalog?.allProducts || catalog?.products || [];
@@ -44,14 +72,29 @@ export default function SetExperience({ set, otherSets = [] }) {
     });
   }, [set.members, catalog]);
 
-  /** Main = set hero; gallery = set images + every linked piece's images. */
+  /** Main = selected colour hero (or set hero); gallery = colour/set images + pieces. */
   const gallery = useMemo(() => {
     const list = [];
     const seen = new Set();
+    const colourHero = String(activeColour?.heroUrl || '').trim();
+    const colourGallery = Array.isArray(activeColour?.gallery)
+      ? activeColour.gallery.map((g) => (typeof g === 'string' ? g : g?.url)).filter(Boolean)
+      : [];
 
-    pushUnique(list, seen, set.image, { kind: 'set', label: 'Set cover' });
-    for (const src of set.gallery || []) {
-      pushUnique(list, seen, src, { kind: 'set', label: 'Set' });
+    pushUnique(list, seen, colourHero || set.image, {
+      kind: 'set',
+      label: activeColour?.label ? `${activeColour.label} cover` : 'Set cover',
+    });
+    for (const src of colourGallery) {
+      pushUnique(list, seen, src, {
+        kind: 'set',
+        label: activeColour?.label || 'Set',
+      });
+    }
+    if (!colourHero && !colourGallery.length) {
+      for (const src of set.gallery || []) {
+        pushUnique(list, seen, src, { kind: 'set', label: 'Set' });
+      }
     }
 
     for (const m of memberProducts) {
@@ -69,9 +112,9 @@ export default function SetExperience({ set, otherSets = [] }) {
     }
 
     return list;
-  }, [set.image, set.gallery, memberProducts]);
+  }, [set.image, set.gallery, memberProducts, activeColour]);
 
-  const mainSrc = gallery[activeImg]?.src || set.image;
+  const mainSrc = gallery[activeImg]?.src || activeColour?.heroUrl || set.image;
   const activeMeta = gallery[activeImg];
 
   const relatedProducts = useMemo(() => {
@@ -250,6 +293,24 @@ export default function SetExperience({ set, otherSets = [] }) {
             {set.name}
           </h1>
           <p className="font-num mt-4 text-lg text-ink/90">{money(set.price)}</p>
+          {colourVariants.length > 1 ? (
+            <div className="mt-4">
+              <p className="font-label text-[10px] tracking-[0.18em] text-ink/55 uppercase">
+                Colour
+                {activeColour?.label ? ` · ${activeColour.label}` : ''}
+              </p>
+              <div className="mt-2.5">
+                <VariantDropdown
+                  variants={colourVariants}
+                  value={activeColourSlug || colourVariants[0]?.slug}
+                  onChange={(slug) => {
+                    setActiveColourSlug(slug);
+                    setActiveImg(0);
+                  }}
+                />
+              </div>
+            </div>
+          ) : null}
           {set.members?.length ? (
             <p className="mt-1 text-sm text-ink/55">
               {set.members.length} pieces

@@ -4,6 +4,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DEFAULT_SHIPPING, normalizeShipping } from '@/lib/shipping';
 import { money, slugify } from '@/lib/format';
+import { swatchStyle } from '@/lib/swatch';
+import {
+  SWATCH_PRESETS,
+  TWO_TONE_PRESETS,
+  colourLabelSummary,
+  emptyColourVariant,
+  resolveSetColourVariants,
+  swatchFromLabel,
+} from '@/lib/set-colours';
 
 function emptyForm() {
   return {
@@ -14,12 +23,16 @@ function emptyForm() {
     material: '925 Sterling Silver',
     design: '',
     typeLabel: 'Jewellery Set',
-    colour: 'Silver',
+    colour: '',
+    colourVariants: [
+      { ...emptyColourVariant('Gold'), isPrimary: true },
+      emptyColourVariant('Silver'),
+    ],
     setSku: '',
     priceOverride: '',
     heroUrl: '',
     gallery: [],
-    badge: '',
+    badge: 'Set',
     status: 'draft',
     active: true,
     sortOrder: 0,
@@ -30,6 +43,7 @@ function emptyForm() {
 
 function fromInitial(initial) {
   if (!initial) return emptyForm();
+  const colourVariants = resolveSetColourVariants(initial);
   return {
     setCode: initial.setCode || '',
     name: initial.name || '',
@@ -38,7 +52,10 @@ function fromInitial(initial) {
     material: initial.material || '925 Sterling Silver',
     design: initial.design || '',
     typeLabel: initial.typeLabel || 'Jewellery Set',
-    colour: initial.colour || 'Silver',
+    colour: initial.colour || colourLabelSummary(colourVariants),
+    colourVariants: colourVariants.length
+      ? colourVariants
+      : [{ ...emptyColourVariant('Silver'), isPrimary: true }],
     setSku: initial.setSku || '',
     priceOverride:
       initial.priceOverride == null || initial.priceOverride === ''
@@ -77,6 +94,7 @@ export default function SetForm({ initial = null }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [colourUploadId, setColourUploadId] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -153,8 +171,47 @@ export default function SetForm({ initial = null }) {
     }));
   }
 
-  async function uploadFiles(files) {
+  function patchColour(id, partial) {
+    setForm((f) => ({
+      ...f,
+      colourVariants: (f.colourVariants || []).map((c) =>
+        c.id === id ? { ...c, ...partial } : c,
+      ),
+    }));
+  }
+
+  function addColour(label = 'Gold') {
+    setForm((f) => {
+      const next = emptyColourVariant(label);
+      const list = [...(f.colourVariants || [])];
+      if (!list.length) next.isPrimary = true;
+      return { ...f, colourVariants: [...list, next] };
+    });
+  }
+
+  function removeColour(id) {
+    setForm((f) => {
+      let list = (f.colourVariants || []).filter((c) => c.id !== id);
+      if (list.length && !list.some((c) => c.isPrimary)) {
+        list = list.map((c, i) => ({ ...c, isPrimary: i === 0 }));
+      }
+      return { ...f, colourVariants: list };
+    });
+  }
+
+  function setPrimaryColour(id) {
+    setForm((f) => ({
+      ...f,
+      colourVariants: (f.colourVariants || []).map((c) => ({
+        ...c,
+        isPrimary: c.id === id,
+      })),
+    }));
+  }
+
+  async function uploadFiles(files, { colourId = null } = {}) {
     setUploading(true);
+    setColourUploadId(colourId || '');
     setError('');
     try {
       const uploaded = [];
@@ -166,15 +223,31 @@ export default function SetForm({ initial = null }) {
         if (!res.ok) throw new Error(data.error || 'Upload failed');
         uploaded.push({ url: data.url, kind: 'image' });
       }
-      setForm((f) => {
-        const gallery = [...(f.gallery || []), ...uploaded];
-        const heroUrl = f.heroUrl || gallery[0]?.url || '';
-        return { ...f, gallery, heroUrl };
-      });
+      if (colourId) {
+        setForm((f) => ({
+          ...f,
+          colourVariants: (f.colourVariants || []).map((c) => {
+            if (c.id !== colourId) return c;
+            const gallery = [...(c.gallery || []), ...uploaded];
+            return {
+              ...c,
+              gallery,
+              heroUrl: c.heroUrl || gallery[0]?.url || '',
+            };
+          }),
+        }));
+      } else {
+        setForm((f) => {
+          const gallery = [...(f.gallery || []), ...uploaded];
+          const heroUrl = f.heroUrl || gallery[0]?.url || '';
+          return { ...f, gallery, heroUrl };
+        });
+      }
     } catch (err) {
       setError(err.message || 'Upload failed');
     } finally {
       setUploading(false);
+      setColourUploadId('');
     }
   }
 
@@ -185,6 +258,12 @@ export default function SetForm({ initial = null }) {
     setNotice('');
     try {
       const f = formRef.current;
+      const colourVariants = f.colourVariants || [];
+      const primary =
+        colourVariants.find((c) => c.isPrimary && c.heroUrl) ||
+        colourVariants.find((c) => c.heroUrl) ||
+        colourVariants[0] ||
+        null;
       const payload = {
         id: initial?.id,
         setCode: f.setCode,
@@ -194,10 +273,11 @@ export default function SetForm({ initial = null }) {
         material: f.material,
         design: f.design,
         typeLabel: f.typeLabel,
-        colour: f.colour,
+        colour: colourLabelSummary(colourVariants) || f.colour,
+        colourVariants,
         setSku: f.setSku,
         priceOverride: f.priceOverride === '' ? null : Number(f.priceOverride),
-        heroUrl: f.heroUrl,
+        heroUrl: f.heroUrl || primary?.heroUrl || '',
         gallery: f.gallery,
         badge: f.badge,
         status: f.status,
@@ -332,14 +412,6 @@ export default function SetForm({ initial = null }) {
             />
           </label>
           <label className="block">
-            <span className="text-xs text-[#7a736c]">Colour</span>
-            <input
-              className="input mt-1"
-              value={form.colour}
-              onChange={(e) => patch({ colour: e.target.value })}
-            />
-          </label>
-          <label className="block">
             <span className="text-xs text-[#7a736c]">Set SKU (optional)</span>
             <input
               className="input mt-1"
@@ -370,42 +442,152 @@ export default function SetForm({ initial = null }) {
       </section>
 
       <section className="card space-y-4 p-5">
-        <p className="font-label text-[10px] tracking-[0.16em] text-[#7a736c] uppercase">
-          Set images (hero / gallery)
-        </p>
-        <input
-          type="file"
-          accept="image/*"
-          multiple
-          disabled={uploading}
-          onChange={(e) => {
-            const files = [...(e.target.files || [])];
-            e.target.value = '';
-            if (files.length) uploadFiles(files);
-          }}
-        />
-        {uploading ? <p className="text-xs text-[#7a736c]">Uploading…</p> : null}
-        <div className="flex flex-wrap gap-3">
-          {(form.gallery || []).map((g) => (
-            <div key={g.url} className="relative h-24 w-20 overflow-hidden rounded-xl bg-[#faf7f2]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={g.url} alt="" className="h-full w-full object-cover" />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="font-label text-[10px] tracking-[0.16em] text-[#7a736c] uppercase">
+              Colours (card badges + heroes)
+            </p>
+            <p className="mt-1 text-sm text-[#7a736c]">
+              Same as products — each colour gets a swatch and its own hero image on the set card.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {['Gold', 'Silver', 'Pink', 'White', 'Blue', 'Green'].map((label) => (
               <button
+                key={label}
                 type="button"
-                className="absolute top-1 right-1 rounded bg-white/90 px-1 text-[10px]"
-                onClick={() =>
-                  setForm((f) => ({
-                    ...f,
-                    gallery: f.gallery.filter((x) => x.url !== g.url),
-                    heroUrl: f.heroUrl === g.url ? '' : f.heroUrl,
-                  }))
-                }
+                className="rounded-full border border-[#e6dfd4] bg-white px-3 py-1.5 text-[10px] tracking-[0.12em] text-[#3a342f] uppercase"
+                onClick={() => addColour(label)}
               >
-                ×
+                + {label}
               </button>
-            </div>
-          ))}
+            ))}
+            <button
+              type="button"
+              className="rounded-full border border-[#e6dfd4] bg-white px-3 py-1.5 text-[10px] tracking-[0.12em] text-[#3a342f] uppercase"
+              onClick={() => addColour('Custom')}
+            >
+              + Custom
+            </button>
+          </div>
         </div>
+
+        <ul className="space-y-4">
+          {(form.colourVariants || []).map((colour) => (
+            <li
+              key={colour.id}
+              className="rounded-2xl border border-[#2d2b2b]/8 bg-[#faf7f2]/50 p-4"
+            >
+              <div className="flex flex-wrap items-start gap-4">
+                <div className="relative h-28 w-24 overflow-hidden rounded-xl bg-white ring-1 ring-[#2d2b2b]/8">
+                  {colour.heroUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={colour.heroUrl}
+                      alt=""
+                      className="h-full w-full object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-full items-center justify-center px-2 text-center text-[10px] text-[#9a928a]">
+                      No hero
+                    </div>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span
+                      className="h-7 w-7 rounded-full border border-[#2d2b2b]/15 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)]"
+                      style={swatchStyle(colour.swatch)}
+                      aria-hidden
+                    />
+                    <label className="block min-w-[10rem] flex-1">
+                      <span className="text-xs text-[#7a736c]">Colour label</span>
+                      <input
+                        className="input mt-1"
+                        value={colour.label}
+                        onChange={(e) => {
+                          const label = e.target.value;
+                          patchColour(colour.id, {
+                            label,
+                            swatch: swatchFromLabel(label) || colour.swatch,
+                          });
+                        }}
+                      />
+                    </label>
+                    <label className="flex items-center gap-2 pt-5 text-sm text-[#3a342f]">
+                      <input
+                        type="radio"
+                        name="primary-colour"
+                        checked={!!colour.isPrimary}
+                        onChange={() => setPrimaryColour(colour.id)}
+                      />
+                      Primary
+                    </label>
+                    <button
+                      type="button"
+                      className="pt-5 text-[11px] tracking-[0.12em] text-[#5e062a] uppercase"
+                      onClick={() => removeColour(colour.id)}
+                      disabled={(form.colourVariants || []).length <= 1}
+                    >
+                      Remove
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {[...SWATCH_PRESETS, ...TWO_TONE_PRESETS].slice(0, 14).map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        title={preset.label}
+                        onClick={() =>
+                          patchColour(colour.id, {
+                            label: preset.label,
+                            swatch: preset.swatch,
+                          })
+                        }
+                        className="h-6 w-6 rounded-full border border-[#2d2b2b]/15"
+                        style={swatchStyle(preset.swatch)}
+                      />
+                    ))}
+                  </div>
+
+                  <div>
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#e6dfd4] bg-white px-3 py-1.5 text-[10px] tracking-[0.12em] text-[#3a342f] uppercase">
+                      {uploading && colourUploadId === colour.id
+                        ? 'Uploading…'
+                        : colour.heroUrl
+                          ? 'Replace hero'
+                          : 'Upload hero'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        disabled={uploading}
+                        onChange={(e) => {
+                          const files = [...(e.target.files || [])];
+                          e.target.value = '';
+                          if (files.length) uploadFiles(files, { colourId: colour.id });
+                        }}
+                      />
+                    </label>
+                    {colour.heroUrl ? (
+                      <button
+                        type="button"
+                        className="ml-3 text-[11px] text-[#5e062a]"
+                        onClick={() =>
+                          patchColour(colour.id, { heroUrl: '', gallery: [] })
+                        }
+                      >
+                        Clear image
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="card space-y-4 p-5">
