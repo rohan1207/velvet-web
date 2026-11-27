@@ -31,12 +31,17 @@ export default function SetCard({ set, index = 0, className = '' }) {
         slug: String(c.id || c.slug || `colour-${i}`),
         label: c.label || c.colorLabel || `Colour ${i + 1}`,
         swatch: c.swatch || c.colorSwatch || '#C5C5C5',
-        heroUrl: c.heroUrl || '',
+        heroUrl: String(c.heroUrl || '').trim(),
         gallery: c.gallery || [],
         isPrimary: c.isPrimary === true,
       }))
       .filter((c) => c.label);
-    return sortByColourPriority(normalized, (c) => c.label);
+    // Only colours with a hero can swap the card image (admin upload per colour).
+    const withHero = normalized.filter((c) => c.heroUrl);
+    return sortByColourPriority(
+      withHero.length > 1 ? withHero : [],
+      (c) => c.label,
+    );
   }, [set.colourVariants]);
 
   const defaultSlug = colourVariants[0]?.slug || '';

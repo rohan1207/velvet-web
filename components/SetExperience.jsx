@@ -33,11 +33,13 @@ export default function SetExperience({ set, otherSets = [] }) {
         slug: String(c.id || c.slug || `colour-${i}`),
         label: c.label || c.colorLabel || `Colour ${i + 1}`,
         swatch: c.swatch || c.colorSwatch || '#C5C5C5',
-        heroUrl: c.heroUrl || '',
+        heroUrl: String(c.heroUrl || '').trim(),
         gallery: c.gallery || [],
       }))
       .filter((c) => c.label);
-    return sortByColourPriority(normalized, (c) => c.label);
+    // Swatches only when 2+ colours have heroes (same rule as set cards).
+    const withHero = normalized.filter((c) => c.heroUrl);
+    return sortByColourPriority(withHero.length > 1 ? withHero : [], (c) => c.label);
   }, [set.colourVariants]);
 
   const [activeColourSlug, setActiveColourSlug] = useState(

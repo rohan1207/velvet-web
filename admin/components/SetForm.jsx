@@ -224,18 +224,33 @@ export default function SetForm({ initial = null }) {
         uploaded.push({ url: data.url, kind: 'image' });
       }
       if (colourId) {
-        setForm((f) => ({
-          ...f,
-          colourVariants: (f.colourVariants || []).map((c) => {
+        const nextHero = uploaded[0]?.url || '';
+        setForm((f) => {
+          const colourVariants = (f.colourVariants || []).map((c) => {
             if (c.id !== colourId) return c;
-            const gallery = [...(c.gallery || []), ...uploaded];
+            // New upload becomes this colour's hero (replace, not keep old).
+            const gallery = nextHero
+              ? [
+                  { url: nextHero, kind: 'image' },
+                  ...(c.gallery || []).filter((g) => g.url !== nextHero),
+                ]
+              : [...(c.gallery || []), ...uploaded];
             return {
               ...c,
               gallery,
-              heroUrl: c.heroUrl || gallery[0]?.url || '',
+              heroUrl: nextHero || c.heroUrl || gallery[0]?.url || '',
             };
-          }),
-        }));
+          });
+          const uploadedColour = colourVariants.find((c) => c.id === colourId);
+          return {
+            ...f,
+            colourVariants,
+            heroUrl: uploadedColour?.isPrimary
+              ? nextHero || f.heroUrl
+              : f.heroUrl,
+          };
+        });
+        setNotice('Colour hero uploaded — click Save set to publish it on cards.');
       } else {
         setForm((f) => {
           const gallery = [...(f.gallery || []), ...uploaded];
@@ -441,14 +456,15 @@ export default function SetForm({ initial = null }) {
         </div>
       </section>
 
-      <section className="card space-y-4 p-5">
+      <section className="card space-y-5 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="font-label text-[10px] tracking-[0.16em] text-[#7a736c] uppercase">
-              Colours (card badges + heroes)
+              Colour heroes (required for card swatches)
             </p>
-            <p className="mt-1 text-sm text-[#7a736c]">
-              Same as products — each colour gets a swatch and its own hero image on the set card.
+            <p className="mt-1 max-w-xl text-sm text-[#7a736c]">
+              Upload a set photo for each colour. Storefront swatches only swap the card image when
+              that colour has a hero — then click Save set.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -472,36 +488,62 @@ export default function SetForm({ initial = null }) {
           </div>
         </div>
 
-        <ul className="space-y-4">
-          {(form.colourVariants || []).map((colour) => (
-            <li
-              key={colour.id}
-              className="rounded-2xl border border-[#2d2b2b]/8 bg-[#faf7f2]/50 p-4"
-            >
-              <div className="flex flex-wrap items-start gap-4">
-                <div className="relative h-28 w-24 overflow-hidden rounded-xl bg-white ring-1 ring-[#2d2b2b]/8">
+        <ul className="grid gap-4 lg:grid-cols-2">
+          {(form.colourVariants || []).map((colour) => {
+            const busy = uploading && colourUploadId === colour.id;
+            return (
+              <li
+                key={colour.id}
+                className="overflow-hidden rounded-2xl border border-[#2d2b2b]/10 bg-white"
+              >
+                <label
+                  className={`relative flex aspect-[4/5] cursor-pointer flex-col items-center justify-center bg-[#faf7f2] ${
+                    busy ? 'opacity-70' : ''
+                  }`}
+                >
                   {colour.heroUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={colour.heroUrl}
                       alt=""
-                      className="h-full w-full object-contain"
+                      className="absolute inset-0 h-full w-full object-contain p-4"
                     />
                   ) : (
-                    <div className="flex h-full items-center justify-center px-2 text-center text-[10px] text-[#9a928a]">
-                      No hero
+                    <div className="relative z-[1] px-6 text-center">
+                      <p className="font-label text-[11px] tracking-[0.16em] text-[#5e062a] uppercase">
+                        {busy ? 'Uploading…' : 'Click to upload hero'}
+                      </p>
+                      <p className="mt-2 text-sm text-[#7a736c]">
+                        Image for <strong>{colour.label || 'this colour'}</strong>
+                      </p>
                     </div>
                   )}
-                </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="absolute inset-0 z-[2] cursor-pointer opacity-0"
+                    disabled={uploading}
+                    onChange={(e) => {
+                      const files = [...(e.target.files || [])];
+                      e.target.value = '';
+                      if (files.length) uploadFiles(files, { colourId: colour.id });
+                    }}
+                  />
+                  {colour.heroUrl ? (
+                    <span className="absolute bottom-3 left-1/2 z-[3] -translate-x-1/2 rounded-full bg-white/95 px-3 py-1.5 font-label text-[9px] tracking-[0.14em] text-[#3a342f] uppercase ring-1 ring-[#2d2b2b]/10">
+                      {busy ? 'Uploading…' : 'Replace hero'}
+                    </span>
+                  ) : null}
+                </label>
 
-                <div className="min-w-0 flex-1 space-y-3">
+                <div className="space-y-3 border-t border-[#2d2b2b]/8 p-4">
                   <div className="flex flex-wrap items-center gap-3">
                     <span
-                      className="h-7 w-7 rounded-full border border-[#2d2b2b]/15 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)]"
+                      className="h-8 w-8 rounded-full border border-[#2d2b2b]/15 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)]"
                       style={swatchStyle(colour.swatch)}
                       aria-hidden
                     />
-                    <label className="block min-w-[10rem] flex-1">
+                    <label className="block min-w-0 flex-1">
                       <span className="text-xs text-[#7a736c]">Colour label</span>
                       <input
                         className="input mt-1"
@@ -515,26 +557,9 @@ export default function SetForm({ initial = null }) {
                         }}
                       />
                     </label>
-                    <label className="flex items-center gap-2 pt-5 text-sm text-[#3a342f]">
-                      <input
-                        type="radio"
-                        name="primary-colour"
-                        checked={!!colour.isPrimary}
-                        onChange={() => setPrimaryColour(colour.id)}
-                      />
-                      Primary
-                    </label>
-                    <button
-                      type="button"
-                      className="pt-5 text-[11px] tracking-[0.12em] text-[#5e062a] uppercase"
-                      onClick={() => removeColour(colour.id)}
-                      disabled={(form.colourVariants || []).length <= 1}
-                    >
-                      Remove
-                    </button>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {[...SWATCH_PRESETS, ...TWO_TONE_PRESETS].slice(0, 14).map((preset) => (
                       <button
                         key={preset.label}
@@ -552,41 +577,42 @@ export default function SetForm({ initial = null }) {
                     ))}
                   </div>
 
-                  <div>
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#e6dfd4] bg-white px-3 py-1.5 text-[10px] tracking-[0.12em] text-[#3a342f] uppercase">
-                      {uploading && colourUploadId === colour.id
-                        ? 'Uploading…'
-                        : colour.heroUrl
-                          ? 'Replace hero'
-                          : 'Upload hero'}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 text-sm text-[#3a342f]">
                       <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        disabled={uploading}
-                        onChange={(e) => {
-                          const files = [...(e.target.files || [])];
-                          e.target.value = '';
-                          if (files.length) uploadFiles(files, { colourId: colour.id });
-                        }}
+                        type="radio"
+                        name="primary-colour"
+                        checked={!!colour.isPrimary}
+                        onChange={() => setPrimaryColour(colour.id)}
                       />
+                      Primary on card
                     </label>
-                    {colour.heroUrl ? (
+                    <div className="flex items-center gap-3">
+                      {colour.heroUrl ? (
+                        <button
+                          type="button"
+                          className="text-[11px] text-[#5e062a]"
+                          onClick={() => patchColour(colour.id, { heroUrl: '', gallery: [] })}
+                        >
+                          Clear image
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-amber-800">No hero yet</span>
+                      )}
                       <button
                         type="button"
-                        className="ml-3 text-[11px] text-[#5e062a]"
-                        onClick={() =>
-                          patchColour(colour.id, { heroUrl: '', gallery: [] })
-                        }
+                        className="text-[11px] tracking-[0.12em] text-[#5e062a] uppercase"
+                        onClick={() => removeColour(colour.id)}
+                        disabled={(form.colourVariants || []).length <= 1}
                       >
-                        Clear image
+                        Remove
                       </button>
-                    ) : null}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       </section>
 
