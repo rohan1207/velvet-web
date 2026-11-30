@@ -261,11 +261,13 @@ export default function SetExperience({ set, otherSets = [] }) {
                   const p = m.product || m;
                   const src = p.image || m.image;
                   const out = m.outOfStock || p.outOfStock;
+                  const slug = p.slug || m.slug;
                   return (
-                    <button
-                      key={p.slug || m.slug}
-                      type="button"
+                    <Link
+                      key={slug}
+                      href={`/shop/${slug}`}
                       onClick={() => focusPiece(m)}
+                      aria-label={`View ${p.name || m.name}`}
                       className="group/piece flex w-[4.5rem] shrink-0 flex-col items-center gap-1.5"
                     >
                       <span
@@ -277,10 +279,10 @@ export default function SetExperience({ set, otherSets = [] }) {
                           <AppImage src={src} alt="" fill className="object-contain object-center p-1" sizes="56px" />
                         ) : null}
                       </span>
-                      <span className="line-clamp-2 text-center text-[9px] leading-tight text-ink/65">
+                      <span className="line-clamp-2 text-center text-[9px] leading-tight text-ink/65 group-hover/piece:text-burgundy">
                         {p.name || m.name}
                       </span>
-                    </button>
+                    </Link>
                   );
                 })}
               </div>
@@ -376,15 +378,17 @@ export default function SetExperience({ set, otherSets = [] }) {
                   const p = m.product || m;
                   const src = p.image || m.image;
                   const out = m.outOfStock || p.outOfStock;
+                  const slug = p.slug || m.slug;
                   const focused =
                     activeMeta?.slug &&
                     (activeMeta.slug === p.slug || activeMeta.slug === m.slug);
                   return (
-                    <button
-                      key={p.slug || m.slug}
-                      type="button"
+                    <Link
+                      key={slug}
+                      href={`/shop/${slug}`}
                       onClick={() => focusPiece(m)}
-                      title={p.name || m.name}
+                      title={`Open ${p.name || m.name}`}
+                      aria-label={`Buy ${p.name || m.name} individually`}
                       className="group/piece flex max-w-[5.5rem] flex-col items-center gap-2 text-left"
                     >
                       <span
@@ -406,7 +410,7 @@ export default function SetExperience({ set, otherSets = [] }) {
                           />
                         ) : null}
                       </span>
-                      <span className="line-clamp-2 text-center text-[10px] leading-snug text-ink/70">
+                      <span className="line-clamp-2 text-center text-[10px] leading-snug text-ink/70 group-hover/piece:text-burgundy">
                         {p.name || m.name}
                       </span>
                       {out ? (
@@ -414,7 +418,7 @@ export default function SetExperience({ set, otherSets = [] }) {
                       ) : (
                         <span className="font-num text-[11px] text-ink/55">{money(p.price || m.price)}</span>
                       )}
-                    </button>
+                    </Link>
                   );
                 })}
               </div>
