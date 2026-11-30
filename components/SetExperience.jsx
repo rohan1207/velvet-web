@@ -11,6 +11,7 @@ import { money } from '@/lib/format';
 import { useStore } from '@/context/StoreContext';
 import { ProductPageNotes } from '@/components/ProductNotes';
 import { sortByColourPriority } from '@/lib/catalog/color-order';
+import { setPriceForColour } from '@/lib/set-pricing';
 
 function pushUnique(list, seen, src, meta) {
   const url = typeof src === 'string' ? src.trim() : String(src?.url || src?.src || '').trim();
@@ -37,9 +38,8 @@ export default function SetExperience({ set, otherSets = [] }) {
         gallery: c.gallery || [],
       }))
       .filter((c) => c.label);
-    // Swatches only when 2+ colours have heroes (same rule as set cards).
-    const withHero = normalized.filter((c) => c.heroUrl);
-    return sortByColourPriority(withHero.length > 1 ? withHero : [], (c) => c.label);
+    // Always show swatches when 2+ colours — price updates from member colour totals.
+    return sortByColourPriority(normalized.length > 1 ? normalized : [], (c) => c.label);
   }, [set.colourVariants]);
 
   const [activeColourSlug, setActiveColourSlug] = useState(
@@ -53,10 +53,21 @@ export default function SetExperience({ set, otherSets = [] }) {
 
   const activeColour =
     colourVariants.find((c) => c.slug === activeColourSlug) || colourVariants[0] || null;
+  const colourLabel = activeColour?.label || set.colour || '';
+
+  const priced = useMemo(
+    () => setPriceForColour(set, colourLabel),
+    [set, colourLabel],
+  );
+  const resolvedMembers = priced.members;
+  const displayPrice = priced.price;
+  const setSoldOut = resolvedMembers.length
+    ? resolvedMembers.some((m) => m.outOfStock)
+    : !!set.outOfStock;
 
   const memberProducts = useMemo(() => {
     const all = catalog?.allProducts || catalog?.products || [];
-    return (set.members || []).map((m) => {
+    return (resolvedMembers || []).map((m) => {
       const live = all.find((p) => p.slug === m.slug);
       return {
         ...m,
@@ -72,7 +83,7 @@ export default function SetExperience({ set, otherSets = [] }) {
         },
       };
     });
-  }, [set.members, catalog]);
+  }, [resolvedMembers, catalog]);
 
   /** Main = selected colour hero (or set hero); gallery = colour/set images + pieces. */
   const gallery = useMemo(() => {
@@ -156,16 +167,16 @@ export default function SetExperience({ set, otherSets = [] }) {
   }
 
   function addWholeSet() {
-    if (set.outOfStock || busy) return;
+    if (setSoldOut || busy) return;
     setBusy(true);
     setNotice('');
     try {
-      const entries = (set.members || [])
+      const entries = (resolvedMembers || [])
         .filter((m) => m.slug && !m.outOfStock)
         .map((m) => ({
           slug: m.slug,
           size: 'One size',
-          metal: m.colorLabel || 'Sterling Silver',
+          metal: m.colorLabel || colourLabel || 'Sterling Silver',
           qty: 1,
           name: m.name,
           price: m.price,
@@ -296,7 +307,7 @@ export default function SetExperience({ set, otherSets = [] }) {
           <h1 className="font-display mt-3 max-w-full break-words text-[1.85rem] leading-[1.12] tracking-[-0.03em] sm:text-3xl md:text-[2.35rem] md:leading-[1.1] xl:text-[2.65rem]">
             {set.name}
           </h1>
-          <p className="font-num mt-4 text-lg text-ink/90">{money(set.price)}</p>
+          <p className="font-num mt-4 text-lg text-ink/90">{money(displayPrice)}</p>
           {colourVariants.length > 1 ? (
             <div className="mt-4">
               <p className="font-label text-[10px] tracking-[0.18em] text-ink/55 uppercase">
@@ -315,12 +326,10 @@ export default function SetExperience({ set, otherSets = [] }) {
               </div>
             </div>
           ) : null}
-          {set.members?.length ? (
+          {resolvedMembers?.length ? (
             <p className="mt-1 text-sm text-ink/55">
-              {set.members.length} pieces
-              {set.priceOverride == null
-                ? ` · valued at ${money(set.membersSum)}`
-                : ''}
+              {resolvedMembers.length} pieces
+              {` · valued at ${money(priced.membersSum)}`}
             </p>
           ) : null}
 
@@ -426,23 +435,24 @@ export default function SetExperience({ set, otherSets = [] }) {
           ) : null}
 
           <div className="mt-8">
-            {set.outOfStock ? (
+            {setSoldOut ? (
               <div className="space-y-3">
                 <p className="text-sm text-burgundy">
-                  This set is currently unavailable — one or more pieces are out of stock.
+                  This set is currently unavailable — one or more pieces are out of stock
+                  {colourLabel ? ` in ${colourLabel}` : ''}.
                 </p>
                 <NotifyMeButton slug={set.slug} kind="set" name={set.name} />
               </div>
             ) : (
               <button
                 type="button"
-                disabled={busy || !set.members?.length}
+                disabled={busy || !resolvedMembers?.length}
                 onClick={addWholeSet}
                 className="flex h-[52px] w-full items-center justify-center rounded-full bg-ink text-[11px] tracking-[0.28em] text-ivory uppercase disabled:opacity-50 sm:w-auto sm:min-w-[260px]"
               >
                 {busy ? 'Adding…' : (
                   <>
-                    Add this set · <span className="font-num">{money(set.price)}</span>
+                    Add this set · <span className="font-num">{money(displayPrice)}</span>
                   </>
                 )}
               </button>

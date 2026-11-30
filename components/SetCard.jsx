@@ -9,6 +9,7 @@ import { money } from '@/lib/format';
 import { flyToCart, prefersReducedMotion } from '@/lib/fly-to-cart';
 import { useStore } from '@/context/StoreContext';
 import { sortByColourPriority } from '@/lib/catalog/color-order';
+import { setPriceForColour } from '@/lib/set-pricing';
 
 function galleryForColour(colour, fallbackGallery = [], fallbackHero = '') {
   const fromColour = Array.isArray(colour?.gallery)
@@ -83,7 +84,6 @@ export default function SetCard({ set, index = 0, className = '' }) {
   const { wishlist, toggleWishlist, addItemsToCart } = useStore();
   const href = set.href || `/sets/${set.slug}`;
   const pieceCount = Array.isArray(set.members) ? set.members.length : 0;
-  const soldOut = !!set.outOfStock;
   const wished = wishlist.includes(set.slug);
 
   const colourVariants = useMemo(() => {
@@ -98,12 +98,8 @@ export default function SetCard({ set, index = 0, className = '' }) {
         isPrimary: c.isPrimary === true,
       }))
       .filter((c) => c.label);
-    // Only colours with a hero can swap the card image (admin upload per colour).
-    const withHero = normalized.filter((c) => c.heroUrl);
-    return sortByColourPriority(
-      withHero.length > 1 ? withHero : [],
-      (c) => c.label,
-    );
+    // Always show swatches when 2+ colours exist (hero optional — price still switches).
+    return sortByColourPriority(normalized.length > 1 ? normalized : [], (c) => c.label);
   }, [set.colourVariants]);
 
   const defaultSlug = colourVariants[0]?.slug || '';
@@ -130,9 +126,23 @@ export default function SetCard({ set, index = 0, className = '' }) {
   const displaySlug = previewSlug || activeSlug;
   const activeColour =
     colourVariants.find((c) => c.slug === displaySlug) || colourVariants[0] || null;
+  const colourLabel = activeColour?.label || set.colour || '';
+
+  const priced = useMemo(
+    () => setPriceForColour(set, colourLabel),
+    [set, colourLabel],
+  );
+  const displayMembers = priced.members;
+  const displayPrice = priced.price;
+  const soldOut = displayMembers.length
+    ? displayMembers.some((m) => m.outOfStock)
+    : !!set.outOfStock;
 
   const fallbackGallery = Array.isArray(set.gallery) ? set.gallery : [];
-  const images = galleryForColour(activeColour, fallbackGallery, set.image);
+  // Only swap card image when the selected colour has its own hero.
+  const images = activeColour?.heroUrl
+    ? galleryForColour(activeColour, fallbackGallery, set.image)
+    : galleryForColour(null, fallbackGallery, set.image);
   const image = images[0] || set.image || '';
 
   const bagBusy = bagPhase !== 'idle';
@@ -149,12 +159,12 @@ export default function SetCard({ set, index = 0, className = '' }) {
     event.stopPropagation();
     if (bagBusy || soldOut) return;
 
-    const entries = (set.members || [])
+    const entries = (displayMembers || [])
       .filter((m) => m.slug && !m.outOfStock)
       .map((m) => ({
         slug: m.slug,
         size: 'One size',
-        metal: m.colorLabel || 'Sterling Silver',
+        metal: m.colorLabel || colourLabel || 'Sterling Silver',
         qty: 1,
         name: m.name,
         price: m.price,
@@ -229,7 +239,7 @@ export default function SetCard({ set, index = 0, className = '' }) {
           {set.name}
         </Link>
         <p className="font-num mt-1.5 text-center text-[13px] tracking-[0.04em] text-ink/75 md:mt-2">
-          {money(set.price)}
+          {money(displayPrice)}
           {pieceCount ? (
             <span className="ml-1.5 text-[11px] tracking-normal text-ink/45">
               · {pieceCount} pcs
@@ -271,7 +281,7 @@ export default function SetCard({ set, index = 0, className = '' }) {
             <button
               ref={bagBtnRef}
               type="button"
-              disabled={bagBusy || !(set.members || []).some((m) => m.slug && !m.outOfStock)}
+              disabled={bagBusy || !(displayMembers || []).some((m) => m.slug && !m.outOfStock)}
               aria-busy={bagBusy}
               aria-label={bagPhase === 'done' ? 'Added to bag' : 'Add set to bag'}
               onClick={handleAddToBag}
