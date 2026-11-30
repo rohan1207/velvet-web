@@ -87,6 +87,7 @@ export function StoreProvider({ children }) {
   const [catalog, setCatalog] = useState({
     products: [],
     allProducts: [],
+    sets: [],
     colorFamilies: [],
     collections: [],
     categories: [],
@@ -140,11 +141,12 @@ export function StoreProvider({ children }) {
         try {
           const res = await fetch('/api/catalog');
           const data = await res.json().catch(() => ({}));
-          if (!cancelled && (data.products?.length || data.allProducts?.length)) {
+          if (!cancelled && (data.products?.length || data.allProducts?.length || data.sets?.length)) {
             const allProducts = data.allProducts || data.products || [];
             setCatalog({
               products: data.products || [],
               allProducts,
+              sets: Array.isArray(data.sets) ? data.sets : [],
               colorFamilies: data.colorFamilies || [],
               collections: data.collections || [],
               categories: data.categories || [],

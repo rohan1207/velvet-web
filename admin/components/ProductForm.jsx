@@ -33,6 +33,8 @@ function newVariant(label = 'Default', swatch = '#C5C5C5', primary = true) {
     stock: 10,
     outOfStock: false,
     active: true,
+    kreyaSku: '',
+    kreyaInventoryId: null,
   };
 }
 
@@ -101,6 +103,11 @@ function serializeFormState(form, featuresText) {
       stock: Number(v.stock) || 0,
       outOfStock: !!v.outOfStock,
       active: v.active !== false,
+      kreyaSku: String(v.kreyaSku || '').trim(),
+      kreyaInventoryId:
+        v.kreyaInventoryId != null && v.kreyaInventoryId !== ''
+          ? Number(v.kreyaInventoryId)
+          : null,
     };
   });
   return JSON.stringify({
@@ -1249,6 +1256,38 @@ export default function ProductForm({
                 ? 'Stock 0 → shown as Sold out (Notify me).'
                 : 'In stock — saving will email anyone on the waitlist.'}
             </p>
+          </label>
+          <label className="block">
+            <span className="text-xs text-[#7a736c]">Kreya SKU (optional)</span>
+            <input
+              className="input mt-1"
+              value={variant.kreyaSku || ''}
+              onChange={(e) =>
+                patchVariant(form.activeVariantIndex, { kreyaSku: e.target.value })
+              }
+              placeholder="ERP item code — leave blank to skip"
+              autoComplete="off"
+            />
+            <p className="mt-1 text-[11px] text-[#9a928a]">
+              Maps this colour to KreyaJewel360. Blank = never touched by stock sync / order push.
+            </p>
+          </label>
+          <label className="block">
+            <span className="text-xs text-[#7a736c]">Kreya inventory ID (optional)</span>
+            <input
+              className="input mt-1"
+              type="number"
+              min="0"
+              value={variant.kreyaInventoryId ?? ''}
+              onChange={(e) => {
+                const raw = e.target.value;
+                patchVariant(form.activeVariantIndex, {
+                  kreyaInventoryId: raw === '' ? null : Number(raw),
+                });
+              }}
+              placeholder="Numeric ID if known"
+              autoComplete="off"
+            />
           </label>
           <label className="block">
             <span className="text-xs text-[#7a736c]">Material</span>

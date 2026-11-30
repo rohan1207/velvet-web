@@ -76,6 +76,11 @@ function mapOrder(row) {
     shipmentStatus: row.shipment_status || '',
     shippedAt: row.shipped_at || null,
     deliveredAt: row.delivered_at || null,
+    kreyaOrderId: row.kreya_order_id || '',
+    kreyaOrderNo: row.kreya_order_no || '',
+    kreyaSyncStatus: row.kreya_sync_status || '',
+    kreyaSyncError: row.kreya_sync_error || '',
+    kreyaSyncedAt: row.kreya_synced_at || null,
   };
 }
 
@@ -200,10 +205,27 @@ export async function PATCH(request, { params }) {
       .single();
 
     if (error) throw error;
+
+    // Kreya cancel is fail-soft — Velvet cancel already succeeded.
+    let kreyaCancel = null;
+    if (becomingCancelled && !alreadyTerminal) {
+      try {
+        const { cancelOrderInKreya } = await import('@/lib/kreya/push-order');
+        kreyaCancel = await cancelOrderInKreya(
+          data,
+          'Cancelled in Velvet Shell admin',
+        );
+      } catch (kreyaErr) {
+        console.error('[orders] kreya cancel wrapper failed', kreyaErr);
+        kreyaCancel = { ok: false, error: kreyaErr?.message || 'Kreya cancel failed' };
+      }
+    }
+
     return NextResponse.json({
       order: mapOrder(data),
       shipmentCancelled: Boolean(shipmentCancel),
       shipmentRemark: shipmentCancel?.remark || '',
+      kreyaCancel,
     });
   } catch (err) {
     return NextResponse.json({ error: err.message || 'Failed' }, { status: 500 });

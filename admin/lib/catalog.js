@@ -105,6 +105,12 @@ function mapVariantRow(row) {
     outOfStock: !!row.out_of_stock,
     active: row.active !== false,
     sortOrder: row.sort_order || 0,
+    // Optional KreyaJewel360 mapping — blank = ignored by ERP sync
+    kreyaSku: row.kreya_sku || '',
+    kreyaInventoryId:
+      row.kreya_inventory_id != null && row.kreya_inventory_id !== ''
+        ? Number(row.kreya_inventory_id)
+        : null,
   };
 }
 
@@ -224,6 +230,8 @@ function emptyVariant(label = 'Default', swatch = '#C5C5C5') {
     outOfStock: false,
     active: true,
     sortOrder: 0,
+    kreyaSku: '',
+    kreyaInventoryId: null,
   };
 }
 
@@ -415,6 +423,13 @@ export async function upsertFamily(payload) {
         active: v.active !== false,
         sort_order: i,
         updated_at: new Date().toISOString(),
+        kreya_sku: String(v.kreyaSku || v.kreya_sku || '').trim(),
+        kreya_inventory_id: (() => {
+          const raw = v.kreyaInventoryId ?? v.kreya_inventory_id;
+          if (raw == null || raw === '') return null;
+          const n = Number(raw);
+          return Number.isFinite(n) ? n : null;
+        })(),
       },
     });
   }
@@ -422,48 +437,64 @@ export async function upsertFamily(payload) {
   const keepIds = new Set();
 
   async function saveVariantRow(existingId, variantRow) {
+    let attempt = { ...variantRow };
+
+    async function updateById(id) {
+      for (let i = 0; i < 4; i += 1) {
+        const updated = await db
+          .from('product_color_variants')
+          .update(attempt)
+          .eq('id', id)
+          .select('id, slug, hero_url, gallery');
+        if (!updated.error && updated.data?.length) return updated.data[0];
+        const stripped = stripMissingColumn(attempt, updated.error);
+        if (!stripped) {
+          if (updated.error) throw updated.error;
+          return null;
+        }
+        attempt = stripped;
+      }
+      return null;
+    }
+
     // 1) Update by known id when it belongs to this family
     if (existingId && existingById.has(existingId)) {
-      const updated = await db
-        .from('product_color_variants')
-        .update(variantRow)
-        .eq('id', existingId)
-        .select('id, slug, hero_url, gallery');
-      if (updated.error) throw updated.error;
-      if (updated.data?.length) return updated.data[0];
+      const row = await updateById(existingId);
+      if (row) return row;
     }
 
     // 2) Update by slug if that row already exists (avoids duplicate key)
-    const bySlug = existingBySlug.get(variantRow.slug);
+    const bySlug = existingBySlug.get(attempt.slug);
     if (bySlug?.id) {
-      const updated = await db
-        .from('product_color_variants')
-        .update(variantRow)
-        .eq('id', bySlug.id)
-        .select('id, slug, hero_url, gallery');
-      if (updated.error) throw updated.error;
-      if (updated.data?.length) return updated.data[0];
+      const row = await updateById(bySlug.id);
+      if (row) return row;
     }
 
     // 3) Insert new colour variant
-    const inserted = await db
-      .from('product_color_variants')
-      .insert(variantRow)
-      .select('id, slug, hero_url, gallery');
-    if (!inserted.error && inserted.data?.length) return inserted.data[0];
-
-    // 4) Race / leftover row: duplicate slug → update that row instead
-    const msg = String(inserted.error?.message || '');
-    if (inserted.error && (/duplicate key/i.test(msg) || inserted.error.code === '23505')) {
-      const updated = await db
+    for (let i = 0; i < 4; i += 1) {
+      const inserted = await db
         .from('product_color_variants')
-        .update(variantRow)
-        .eq('slug', variantRow.slug)
+        .insert(attempt)
         .select('id, slug, hero_url, gallery');
-      if (updated.error) throw updated.error;
-      if (updated.data?.length) return updated.data[0];
+      if (!inserted.error && inserted.data?.length) return inserted.data[0];
+
+      // 4) Race / leftover row: duplicate slug → update that row instead
+      const msg = String(inserted.error?.message || '');
+      if (inserted.error && (/duplicate key/i.test(msg) || inserted.error.code === '23505')) {
+        const updated = await db
+          .from('product_color_variants')
+          .update(attempt)
+          .eq('slug', attempt.slug)
+          .select('id, slug, hero_url, gallery');
+        if (updated.error) throw updated.error;
+        if (updated.data?.length) return updated.data[0];
+      }
+
+      const stripped = stripMissingColumn(attempt, inserted.error);
+      if (!stripped) throw inserted.error || new Error(`Could not save variant ${attempt.slug}`);
+      attempt = stripped;
     }
-    throw inserted.error || new Error(`Could not save variant ${variantRow.slug}`);
+    throw new Error(`Could not save variant ${variantRow.slug}`);
   }
 
   for (const item of planned) {

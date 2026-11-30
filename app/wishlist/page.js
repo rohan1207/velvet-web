@@ -4,25 +4,51 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import { useStore } from '@/context/StoreContext';
 import ProductCard from '@/components/ProductCard';
+import SetCard from '@/components/SetCard';
 
 export default function WishlistPage() {
-  const { wishlist, addToCart, toggleWishlist, catalog } = useStore();
+  const { wishlist, addToCart, addItemsToCart, toggleWishlist, catalog } = useStore();
   const pool = catalog?.allProducts?.length
     ? catalog.allProducts
     : catalog?.products?.length
       ? catalog.products
       : [];
+  const sets = Array.isArray(catalog?.sets) ? catalog.sets : [];
 
   const saved = useMemo(
     () =>
       wishlist
-        .map((slug) => pool.find((item) => item.slug === slug))
+        .map((slug) => {
+          const product = pool.find((item) => item.slug === slug);
+          if (product) return { kind: 'product', item: product };
+          const set = sets.find((item) => item.slug === slug);
+          if (set) return { kind: 'set', item: set };
+          return null;
+        })
         .filter(Boolean),
-    [wishlist, pool],
+    [wishlist, pool, sets],
   );
 
   function addAllToBag() {
-    saved.forEach((product) => addToCart(product.slug));
+    for (const entry of saved) {
+      if (entry.kind === 'set') {
+        const members = (entry.item.members || [])
+          .filter((m) => m.slug && !m.outOfStock)
+          .map((m) => ({
+            slug: m.slug,
+            size: 'One size',
+            metal: m.colorLabel || 'Sterling Silver',
+            qty: 1,
+            name: m.name,
+            price: m.price,
+            image: m.image,
+            colorLabel: m.colorLabel || '',
+          }));
+        if (members.length) addItemsToCart(members);
+      } else {
+        addToCart(entry.item.slug);
+      }
+    }
   }
 
   return (
@@ -64,17 +90,21 @@ export default function WishlistPage() {
           </div>
         ) : (
           <div className="mt-12 grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-6 md:gap-y-12 lg:grid-cols-4">
-            {saved.map((product, index) => (
-              <div key={product.slug} className="relative">
-                <ProductCard
-                  product={product}
-                  index={index}
-                  colorFamilies={catalog?.colorFamilies || []}
-                  catalogProducts={pool}
-                />
+            {saved.map(({ kind, item }, index) => (
+              <div key={item.slug} className="relative">
+                {kind === 'set' ? (
+                  <SetCard set={item} index={index} />
+                ) : (
+                  <ProductCard
+                    product={item}
+                    index={index}
+                    colorFamilies={catalog?.colorFamilies || []}
+                    catalogProducts={pool}
+                  />
+                )}
                 <button
                   type="button"
-                  onClick={() => toggleWishlist(product.slug)}
+                  onClick={() => toggleWishlist(item.slug)}
                   className="mt-2 font-label text-[10px] tracking-[0.14em] text-ink/80 hover:text-burgundy"
                 >
                   Remove

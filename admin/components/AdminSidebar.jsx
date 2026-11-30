@@ -16,6 +16,7 @@ const links = [
   { href: '/orders', label: 'Orders', icon: 'bag', badge: true },
   { href: '/customers', label: 'Customers', icon: 'users' },
   { href: '/looks', label: 'Complete look', icon: 'look' },
+  { href: '/integrations/kreya', label: 'Kreya ERP', icon: 'link' },
   { href: '/blogs', label: 'Blogs', icon: 'doc' },
   { href: '/testimonials', label: 'Testimonials', icon: 'quote' },
 ];
@@ -106,6 +107,18 @@ function NavIcon({ name, className = 'h-[18px] w-[18px]' }) {
             d="m12 3 9 5-9 5-9-5 9-5Zm9 9-9 5-9-5M21 17l-9 5-9-5"
             stroke="currentColor"
             strokeWidth="1.6"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    case 'link':
+      return (
+        <svg {...props}>
+          <path
+            d="M10 13a5 5 0 0 0 7.07 0l1.41-1.41a5 5 0 0 0-7.07-7.07L10 5.93M14 11a5 5 0 0 0-7.07 0L5.52 12.4a5 5 0 0 0 7.07 7.07L14 18.07"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
             strokeLinejoin="round"
           />
         </svg>

@@ -20,6 +20,7 @@ const PIECES = [
   { slug: 'zircon-princess-cut-bracelet-ywje0085', category: 'bracelets' },
   { slug: 'zircon-princess-cut-pendant-necklace-ywje0086', category: 'necklaces' },
   { slug: 'zircon-princess-cut-ring-ywje0087', category: 'rings' },
+  { slug: 'zircon-princess-cut-earrings-ywje0084-er', category: 'earrings' },
 ];
 const SET_SLUG = 'zircon-jewellery-set-s05';
 

@@ -55,9 +55,21 @@ const PIECES = [
     description:
       'A stylish 925 sterling silver ring featuring a prominent zircon princess-cut design. Its statement centre adds a touch of sparkle while the clean setting keeps the overall look sophisticated and versatile.',
     sku: 'YWJE0087',
-    price: 1699,
+    price: 1299,
     stock: 3,
     srcDir: join(FINAL, 'Rings', 'Zircon Princess-Cut Ring'),
+  },
+  {
+    name: 'Zircon Princess-Cut Earrings',
+    category: 'earrings',
+    type: 'Drop Earrings',
+    design: 'Zircon Princess Cut',
+    description:
+      'Elegant 925 sterling silver drop earrings accented with zircon princess-cut detailing and soft pearl touches — a refined finish for festive and occasion looks.',
+    sku: 'YWJE0084-ER',
+    price: 1299,
+    stock: 3,
+    srcDir: join(FINAL, 'Earrings', 'Zircon Princess-Cut Earrings'),
   },
 ];
 
@@ -391,8 +403,14 @@ async function main() {
   const members = [];
   for (const piece of PIECES) {
     console.log(`+ ${piece.name}`);
-    if (!existsSync(piece.srcDir)) throw new Error(`Missing images: ${piece.srcDir}`);
+    if (!existsSync(piece.srcDir)) {
+      console.warn(`  skip — missing images: ${piece.srcDir}`);
+      continue;
+    }
     members.push(await upsertPiece(piece));
+  }
+  if (members.length < 2) {
+    throw new Error('Too few pieces imported — check image folders');
   }
 
   console.log(`\n+ ${SET.name}`);

@@ -29,6 +29,7 @@ export default function OrderDetailPage() {
   const [booking, setBooking] = useState(false);
   const [bookMessage, setBookMessage] = useState('');
   const [notifying, setNotifying] = useState(false);
+  const [kreyaBusy, setKreyaBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,6 +82,18 @@ export default function OrderDetailPage() {
           data.shipmentRemark
             ? `Delhivery shipment cancelled · ${data.shipmentRemark}`
             : 'Delhivery shipment cancelled',
+        );
+      }
+      if (data.kreyaCancel?.ok) {
+        setBookMessage((prev) =>
+          prev ? `${prev} · Kreya cancel ok` : 'Kreya order cancelled',
+        );
+      } else if (data.kreyaCancel && data.kreyaCancel.ok === false && data.kreyaCancel.error) {
+        // Velvet cancel already saved — surface ERP note without failing the page
+        setBookMessage((prev) =>
+          prev
+            ? `${prev} · Kreya: ${data.kreyaCancel.error}`
+            : `Kreya: ${data.kreyaCancel.error}`,
         );
       }
       setSaved(true);
@@ -142,6 +155,42 @@ export default function OrderDetailPage() {
       setError(err.message || 'Could not send email');
     } finally {
       setNotifying(false);
+    }
+  }
+
+  async function onPushKreya({ force = false } = {}) {
+    if (!order?.id || kreyaBusy) return;
+    setError('');
+    setBookMessage('');
+    setKreyaBusy(true);
+    try {
+      const res = await fetch('/api/kreya/push-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ orderId: order.id, force }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || 'Kreya push failed');
+      }
+      if (data.skipped) {
+        setBookMessage(`Kreya skipped: ${data.reason || 'disabled'}`);
+      } else {
+        setBookMessage(
+          `Kreya synced · ${data.kreyaOrderNo || data.kreyaOrderId || 'ok'}`,
+        );
+      }
+      // Refresh order row for sync status fields
+      const refreshed = await fetch(`/api/orders/${order.id}`, {
+        credentials: 'same-origin',
+      });
+      const refreshedData = await refreshed.json().catch(() => ({}));
+      if (refreshed.ok && refreshedData.order) setOrder(refreshedData.order);
+    } catch (err) {
+      setError(err.message || 'Kreya push failed');
+    } finally {
+      setKreyaBusy(false);
     }
   }
 
@@ -244,6 +293,54 @@ export default function OrderDetailPage() {
 
       {error && <p className="text-sm text-[#5e062a]">{error}</p>}
       {bookMessage && <p className="text-sm text-emerald-700">{bookMessage}</p>}
+
+      <div className="card p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="font-label text-[10px] text-[#7a736c]">KreyaJewel360</p>
+            <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+              <p>
+                <span className="text-[#7a736c]">Sync · </span>
+                <span className="font-medium capitalize">
+                  {order.kreyaSyncStatus || 'not synced'}
+                </span>
+              </p>
+              <p>
+                <span className="text-[#7a736c]">Kreya order · </span>
+                {order.kreyaOrderNo || order.kreyaOrderId || '—'}
+              </p>
+              {order.kreyaSyncedAt ? (
+                <p className="text-xs text-[#7a736c] sm:col-span-2">
+                  Synced {new Date(order.kreyaSyncedAt).toLocaleString('en-IN')}
+                </p>
+              ) : null}
+              {order.kreyaSyncError ? (
+                <p className="text-sm text-[#5e062a] sm:col-span-2">{order.kreyaSyncError}</p>
+              ) : null}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn-ghost"
+              disabled={kreyaBusy}
+              onClick={() => onPushKreya({ force: false })}
+            >
+              {kreyaBusy ? 'Pushing…' : 'Push to Kreya'}
+            </button>
+            {order.kreyaSyncStatus === 'synced' || order.kreyaOrderId ? (
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={kreyaBusy}
+                onClick={() => onPushKreya({ force: true })}
+              >
+                Re-push
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </div>
 
       {(order.awb || order.trackingUrl || order.shipmentStatus) && (
         <div className="card p-5">

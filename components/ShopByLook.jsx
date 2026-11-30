@@ -263,11 +263,7 @@ function SetPromoCard({ set }) {
             <span className="absolute top-2 left-2 rounded-full bg-white/95 px-2 py-0.5 font-label text-[8px] tracking-[0.14em] text-burgundy uppercase ring-1 ring-ink/8">
               Sold out
             </span>
-          ) : (
-            <span className="absolute top-2 left-2 rounded-full bg-white/95 px-2 py-0.5 font-label text-[8px] tracking-[0.14em] text-ink uppercase ring-1 ring-ink/6">
-              {set.badge || 'Set'}
-            </span>
-          )}
+          ) : null}
         </div>
       </Link>
 
