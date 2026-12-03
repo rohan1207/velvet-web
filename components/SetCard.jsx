@@ -11,17 +11,51 @@ import { useStore } from '@/context/StoreContext';
 import { sortByColourPriority } from '@/lib/catalog/color-order';
 import { setPriceForColour } from '@/lib/set-pricing';
 
+function mediaUrl(item) {
+  if (!item) return '';
+  if (typeof item === 'string') return item.trim();
+  return String(item.url || item.src || item.image || item.heroUrl || '').trim();
+}
+
+function sameImageUrl(a = '', b = '') {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const strip = (u) => String(u).split('#')[0].split('?')[0];
+  return strip(a) === strip(b);
+}
+
 function galleryForColour(colour, fallbackGallery = [], fallbackHero = '') {
   const fromColour = Array.isArray(colour?.gallery)
-    ? colour.gallery
-        .map((g) => (typeof g === 'string' ? g : g?.url))
-        .filter(Boolean)
+    ? colour.gallery.map(mediaUrl).filter(Boolean)
     : [];
-  const hero = String(colour?.heroUrl || '').trim();
+  const hero = mediaUrl(colour?.heroUrl);
   const list = [...(hero ? [hero] : []), ...fromColour, ...fallbackGallery, fallbackHero]
     .map((u) => String(u || '').trim())
     .filter(Boolean);
-  return [...new Set(list)];
+  const unique = [];
+  for (const url of list) {
+    if (unique.some((u) => sameImageUrl(u, url))) continue;
+    unique.push(url);
+  }
+  return unique;
+}
+
+/** Hover alternate: set gallery, then any member hero/gallery that isn't the cover. */
+function resolveSetHoverImage(cover = '', setGallery = [], members = []) {
+  const coverUrl = mediaUrl(cover);
+  for (const raw of setGallery || []) {
+    const url = mediaUrl(raw);
+    if (url && !sameImageUrl(url, coverUrl)) return url;
+  }
+  for (const m of members || []) {
+    for (const raw of [m.image, m.heroUrl, ...(Array.isArray(m.gallery) ? m.gallery : [])]) {
+      const url = mediaUrl(raw);
+      if (url && !sameImageUrl(url, coverUrl) && !/\.(mp4|webm|mov)(\?|$)/i.test(url)) {
+        return url;
+      }
+    }
+  }
+  return '';
 }
 
 function IconHeart({ filled = false, className = 'h-4 w-4 md:h-[1.2rem] md:w-[1.2rem]' }) {
@@ -139,11 +173,20 @@ export default function SetCard({ set, index = 0, className = '' }) {
     : !!set.outOfStock;
 
   const fallbackGallery = Array.isArray(set.gallery) ? set.gallery : [];
-  // Only swap card image when the selected colour has its own hero.
+  // Only swap card cover when the selected colour has its own hero.
   const images = activeColour?.heroUrl
     ? galleryForColour(activeColour, fallbackGallery, set.image)
     : galleryForColour(null, fallbackGallery, set.image);
   const image = images[0] || set.image || '';
+  const hoverImage = useMemo(
+    () =>
+      resolveSetHoverImage(
+        image,
+        activeColour?.heroUrl ? images.slice(1) : fallbackGallery,
+        displayMembers,
+      ) || mediaUrl(set.hoverImage),
+    [image, images, fallbackGallery, activeColour?.heroUrl, displayMembers, set.hoverImage],
+  );
 
   const bagBusy = bagPhase !== 'idle';
   const bagCollapsed = bagPhase === 'morph' || bagPhase === 'flying';
@@ -220,6 +263,17 @@ export default function SetCard({ set, index = 0, className = '' }) {
           className="object-contain object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:group-hover:scale-[1.03]"
           sizes="(max-width:768px) 50vw, 25vw"
         />
+        {hoverImage ? (
+          <div className="pointer-events-none absolute inset-0 bg-white opacity-0 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:group-hover:scale-[1.03] [@media(hover:hover)]:group-hover:opacity-100">
+            <AppImage
+              src={hoverImage}
+              alt=""
+              fill
+              sizes="(max-width:768px) 50vw, 25vw"
+              className="object-contain object-center"
+            />
+          </div>
+        ) : null}
         {soldOut ? (
           <div className="pointer-events-none absolute inset-0 z-[5] bg-ivory/40" aria-hidden />
         ) : null}
