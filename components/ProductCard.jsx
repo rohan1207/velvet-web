@@ -134,6 +134,20 @@ function displayName(name = '') {
     .trim();
 }
 
+function mediaUrl(item) {
+  if (!item) return '';
+  if (typeof item === 'string') return item.trim();
+  return String(item.url || item.src || '').trim();
+}
+
+/** Treat same path as equal even if query/hash differs. */
+function sameImageUrl(a = '', b = '') {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const strip = (u) => String(u).split('#')[0].split('?')[0];
+  return strip(a) === strip(b);
+}
+
 const MORPH_MS = 320;
 const RESET_MS = 420;
 
@@ -201,16 +215,27 @@ export default function ProductCard({
     variants.find((item) => item.slug === displaySlug)?.product || active;
 
   const galleryImages = useMemo(() => {
-    // Preserve admin gallery order: hero first, then gallery sequence (no resort).
-    const gallery = Array.isArray(displayProduct.gallery)
-      ? displayProduct.gallery.filter(Boolean)
-      : [];
-    const list = [displayProduct.image, ...gallery].filter(Boolean);
-    return [...new Set(list)];
+    // Hero first, then gallery — skip hero duplicates (admin often stores hero as gallery[0]).
+    const hero = mediaUrl(displayProduct.image);
+    const fromGallery = (Array.isArray(displayProduct.gallery) ? displayProduct.gallery : [])
+      .map(mediaUrl)
+      .filter((url) => url && !/\.(mp4|webm|mov)(\?|$)/i.test(url));
+    const unique = [];
+    for (const url of [hero, ...fromGallery]) {
+      if (!url) continue;
+      if (unique.some((u) => sameImageUrl(u, url))) continue;
+      unique.push(url);
+    }
+    return unique;
   }, [displayProduct.gallery, displayProduct.image]);
 
   const currentImage = galleryImages[imageIndex] || displayProduct.image || '';
-  const hasGallery = galleryImages.length > 1 && !previewSlug;
+  // Prefer catalog hoverImage, else first gallery frame that isn't the hero.
+  const hoverImage =
+    mediaUrl(displayProduct.hoverImage) ||
+    galleryImages.find((url, i) => i > 0 && !sameImageUrl(url, galleryImages[0])) ||
+    '';
+  const hasGallery = Boolean(hoverImage) && !previewSlug;
 
   const wished = wishlist.includes(active.slug);
   const href = `/shop/${active.slug}`;
@@ -293,11 +318,11 @@ export default function ProductCard({
           className="pointer-events-none object-contain object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:group-hover:scale-[1.03]"
         />
 
-        {/* Solid white panel masks the primary so letterboxed hover shots never show two images at once */}
-        {hasGallery && variants.length <= 1 ? (
+        {/* Hover shows a real gallery alternate — never the hero duplicate */}
+        {hasGallery ? (
           <div className="pointer-events-none absolute inset-0 bg-white opacity-0 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:group-hover:scale-[1.03] [@media(hover:hover)]:group-hover:opacity-100">
             <AppImage
-              src={galleryImages[1]}
+              src={hoverImage}
               alt=""
               fill
               sizes={sizes}

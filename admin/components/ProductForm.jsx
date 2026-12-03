@@ -615,12 +615,14 @@ export default function ProductForm({
       );
       const snapshot = applyVariantMedia((current) => {
         const gallery = [...(current.gallery || [])];
-        const withoutOldHero = gallery.filter((g) => g.url !== current.heroUrl);
+        // Keep hero out of gallery — cards use gallery[0+] for hover (not the hero again).
+        const withoutHeroes = gallery.filter(
+          (g) => g.url !== current.heroUrl && g.url !== hero.url,
+        );
         return {
           heroUrl: hero.url,
           gallery: [
-            hero,
-            ...withoutOldHero.filter((g) => g.url !== hero.url),
+            ...withoutHeroes,
             ...rest.filter((item) => item.url !== hero.url),
           ],
         };
