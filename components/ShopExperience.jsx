@@ -17,6 +17,7 @@ import CategoryHeroSlider from '@/components/CategoryHeroSlider';
 import ResponsiveBannerImage from '@/components/ResponsiveBannerImage';
 import ShopFilters, {
   colorKey,
+  colorKeysForItem,
   emptyFilterState,
   filtersEqual,
   normalizeMaterialTags,
@@ -172,6 +173,7 @@ export default function ShopExperience({
 
   const filterOptions = useMemo(() => {
     const collectionCounts = new Map();
+    const collectionNames = new Map();
     const materialCounts = new Map();
     const colorCounts = new Map();
     const colorSwatches = new Map();
@@ -179,6 +181,9 @@ export default function ShopExperience({
     for (const p of categoryProducts) {
       if (p.collection) {
         collectionCounts.set(p.collection, (collectionCounts.get(p.collection) || 0) + 1);
+        if (p.collectionName && !collectionNames.has(p.collection)) {
+          collectionNames.set(p.collection, p.collectionName);
+        }
       }
       const mats = [
         ...normalizeMaterialTags(p.metal?.[0] || p.material || ''),
@@ -189,16 +194,38 @@ export default function ShopExperience({
       for (const tag of [...new Set(mats)]) {
         materialCounts.set(tag, (materialCounts.get(tag) || 0) + 1);
       }
-      const ck = colorKey(p);
-      colorCounts.set(ck, (colorCounts.get(ck) || 0) + 1);
-      if (p.colorSwatch && !colorSwatches.has(ck)) colorSwatches.set(ck, p.colorSwatch);
+
+      // Sets: count every colour variant; products: primary colour key
+      const colourEntries = [];
+      if (Array.isArray(p.colourVariants) && p.colourVariants.length) {
+        for (const c of p.colourVariants) {
+          const label = String(c?.label || c?.colorLabel || '').trim();
+          if (!label) continue;
+          colourEntries.push({
+            key: label,
+            swatch: c.swatch || c.colorSwatch || p.colorSwatch || '#C5C5C5',
+          });
+        }
+      } else {
+        colourEntries.push({
+          key: colorKey(p),
+          swatch: p.colorSwatch || '#C5C5C5',
+        });
+      }
+      for (const { key, swatch } of colourEntries) {
+        colorCounts.set(key, (colorCounts.get(key) || 0) + 1);
+        if (swatch && !colorSwatches.has(key)) colorSwatches.set(key, swatch);
+      }
     }
 
     const collectionMeta = new Map(collections.map((c) => [c.slug, c]));
     const collectionOptions = [...collectionCounts.entries()]
       .map(([slug, count]) => ({
         slug,
-        name: collectionMeta.get(slug)?.name || slug.replace(/-/g, ' '),
+        name:
+          collectionMeta.get(slug)?.name ||
+          collectionNames.get(slug) ||
+          slug.replace(/-/g, ' '),
         count,
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -282,8 +309,9 @@ export default function ShopExperience({
       if (applied.collections.length && !applied.collections.includes(item.collection)) {
         return false;
       }
-      if (applied.colors.length && !applied.colors.includes(colorKey(item))) {
-        return false;
+      if (applied.colors.length) {
+        const keys = colorKeysForItem(item);
+        if (!applied.colors.some((c) => keys.includes(c))) return false;
       }
       if (applied.materials.length) {
         const tags = [
@@ -298,7 +326,17 @@ export default function ShopExperience({
       const priceMax = applied.priceMax > 0 ? applied.priceMax : Number.POSITIVE_INFINITY;
       if (price < applied.priceMin || price > priceMax) return false;
       if (q) {
-        const hay = [item.name, item.description, item.collection, item.category, item.metal?.join(' ')]
+        const hay = [
+          item.name,
+          item.description,
+          item.collection,
+          item.collectionName,
+          item.design,
+          item.category,
+          item.colour,
+          item.metal?.join(' '),
+          item.material,
+        ]
           .filter(Boolean)
           .join(' ')
           .toLowerCase();

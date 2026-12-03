@@ -50,9 +50,27 @@ export function normalizeMaterialTags(material) {
 }
 
 export function colorKey(product) {
-  const label = String(product.colorLabel || 'Default').trim() || 'Default';
+  const label = String(product.colorLabel || product.colour || 'Default').trim() || 'Default';
   if (/^default$/i.test(label)) return 'Silver';
   return label;
+}
+
+/** All colour labels a product/set can match in filters. */
+export function colorKeysForItem(item) {
+  const keys = new Set();
+  const variants = Array.isArray(item?.colourVariants) ? item.colourVariants : [];
+  for (const c of variants) {
+    const label = String(c?.label || c?.colorLabel || '').trim();
+    if (label) keys.add(label);
+  }
+  if (item?.colour) {
+    for (const part of String(item.colour).split(/\s*\/\s*|\s+&\s+/)) {
+      const label = part.trim();
+      if (label) keys.add(label);
+    }
+  }
+  keys.add(colorKey(item));
+  return [...keys];
 }
 
 function toggleInList(list, value) {
