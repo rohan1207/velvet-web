@@ -348,6 +348,7 @@ export function StoreProvider({ children }) {
       return (
         catalog.allProducts.find((p) => p.slug === slug) ||
         catalog.products.find((p) => p.slug === slug) ||
+        (Array.isArray(catalog.sets) ? catalog.sets.find((s) => s.slug === slug) : null) ||
         null
       );
     }

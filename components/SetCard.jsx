@@ -72,6 +72,19 @@ function IconHeart({ filled = false, className = 'h-4 w-4 md:h-[1.2rem] md:w-[1.
   );
 }
 
+function IconEye({ className = 'h-5 w-5 md:h-[1.35rem] md:w-[1.35rem]' }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden>
+      <path
+        d="M2.5 12S6.2 5.5 12 5.5 21.5 12 21.5 12 17.8 18.5 12 18.5 2.5 12 2.5 12Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+      <circle cx="12" cy="12" r="2.6" stroke="currentColor" strokeWidth="1.7" />
+    </svg>
+  );
+}
+
 function IconBagMini({ className = 'h-[1.05rem] w-[1.05rem] md:h-5 md:w-5' }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
@@ -114,8 +127,8 @@ function ActionIcon({ label, onClick, children, active = false, className = '' }
 const MORPH_MS = 320;
 const RESET_MS = 420;
 
-export default function SetCard({ set, index = 0, className = '' }) {
-  const { wishlist, toggleWishlist, addItemsToCart } = useStore();
+export default function SetCard({ set, index = 0, className = '', showQuickView = true }) {
+  const { wishlist, toggleWishlist, addItemsToCart, openQuickView } = useStore();
   const href = set.href || `/sets/${set.slug}`;
   const pieceCount = Array.isArray(set.members) ? set.members.length : 0;
   const wished = wishlist.includes(set.slug);
@@ -316,13 +329,24 @@ export default function SetCard({ set, index = 0, className = '' }) {
         ) : null}
 
         <div className="mt-auto flex items-center justify-between gap-1 px-0.5 pt-2.5 sm:gap-1.5 sm:px-4 md:px-6 md:pt-3.5">
-          <ActionIcon
-            label={wished ? 'Remove from wishlist' : 'Add to wishlist'}
-            active={wished}
-            onClick={() => toggleWishlist(set.slug)}
-          >
-            <IconHeart filled={wished} />
-          </ActionIcon>
+          <div className="flex items-center gap-0">
+            <ActionIcon
+              label={wished ? 'Remove from wishlist' : 'Add to wishlist'}
+              active={wished}
+              onClick={() => toggleWishlist(set.slug)}
+            >
+              <IconHeart filled={wished} />
+            </ActionIcon>
+            {showQuickView ? (
+              <ActionIcon
+                label="Quick view"
+                className="hidden md:flex"
+                onClick={() => openQuickView(set.slug)}
+              >
+                <IconEye />
+              </ActionIcon>
+            ) : null}
+          </div>
 
           {soldOut ? (
             <NotifyMeButton
