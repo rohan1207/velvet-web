@@ -61,11 +61,11 @@ function emailImageScore(url) {
     .split('?')[0]
     .split('#')[0];
   if (!path) return 0;
-  if (/product-placeholder/i.test(path) || /\.svg$/i.test(path)) return 0;
+  if (/product-placeholder|logo-splash/i.test(path) || /\.svg$/i.test(path)) return 0;
   if (/\.(png|jpe?g|gif)$/i.test(path)) return 40;
   if (/\.webp$/i.test(path)) return 25;
-  // AVIF often renders blank in Gmail — treat as unusable for mail
-  if (/\.avif$/i.test(path)) return 0;
+  // AVIF can be transcoded by Next.js /_next/image for mail clients
+  if (/\.avif$/i.test(path)) return 10;
   return 15;
 }
 
@@ -78,7 +78,13 @@ export function pickEmailSafeImage(candidates = []) {
     .map((url) => ({ url, score: emailImageScore(url) }))
     .filter((row) => row.score > 0)
     .sort((a, b) => b.score - a.score);
-  return ranked[0]?.url || EMAIL_IMAGE_FALLBACK;
+  const best = ranked[0]?.url;
+  if (!best) return EMAIL_IMAGE_FALLBACK;
+  // Transcode AVIF through Next.js image optimizer so Gmail renders the real product photo
+  if (/\.avif(\?|#|$)/i.test(best)) {
+    return `/_next/image?url=${encodeURIComponent(best)}&w=256&q=75`;
+  }
+  return best;
 }
 
 export function resolveProductEmailImage(item, product) {

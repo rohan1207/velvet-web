@@ -44,11 +44,40 @@ export async function POST(request, { params }) {
       [ship.firstName, ship.lastName].filter(Boolean).join(' ') ||
       '';
 
+    // Hydrate real product images for older orders that saved /logo-splash.png
+    const rawItems = Array.isArray(row.order_items) ? row.order_items : [];
+    const needsImg = (img) =>
+      !img || /logo-splash\.png/i.test(img) || !/^https?:\/\//i.test(img);
+    const missingSlugs = [
+      ...new Set(
+        rawItems
+          .filter((it) => it.product_slug && needsImg(it.image_url))
+          .map((it) => it.product_slug),
+      ),
+    ];
+    let hydratedItems = rawItems;
+    if (missingSlugs.length) {
+      const { data: variants } = await db
+        .from('product_color_variants')
+        .select('slug, hero_url, gallery')
+        .in('slug', missingSlugs);
+      const bySlug = new Map((variants || []).map((v) => [v.slug, v]));
+      hydratedItems = rawItems.map((it) => {
+        const v = bySlug.get(it.product_slug);
+        if (!v || !needsImg(it.image_url)) return it;
+        return {
+          ...it,
+          image_url: v.hero_url || it.image_url,
+          gallery: v.gallery || [],
+        };
+      });
+    }
+
     let result;
     if (type === 'order') {
       result = await sendOrderEmails({
         order: row,
-        items: row.order_items || [],
+        items: hydratedItems,
         customerName,
       });
     } else {
@@ -60,7 +89,7 @@ export async function POST(request, { params }) {
       }
       result = await sendShipmentEmails({
         order: row,
-        items: row.order_items || [],
+        items: hydratedItems,
         event: type,
         customerName,
       });
