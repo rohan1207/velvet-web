@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { money } from '@/lib/format';
+import { mediaUrl } from '@/lib/media-url';
 import { LoadingBlock } from '@/components/LoadingSpinner';
 
 const STATUSES = ['pending', 'accepted', 'packed', 'dispatched', 'delivered', 'cancelled'];
@@ -475,7 +476,7 @@ export default function OrderDetailPage() {
               <li key={`${item.slug}-${i}`} className="flex gap-4 px-5 py-4">
                 <span className="relative h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-[#ebe3da]">
                   {item.image ? (
-                    <Image src={item.image} alt="" fill className="object-cover" sizes="64px" unoptimized />
+                    <Image src={mediaUrl(item.image)} alt="" fill className="object-cover" sizes="64px" unoptimized />
                   ) : null}
                 </span>
                 <div className="min-w-0 flex-1">

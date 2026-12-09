@@ -110,29 +110,34 @@ export async function GET(request, { params }) {
     }
 
     const order = mapOrder(row);
-    // Backfill SKU / colour for older lines that predate migration 011.
-    const needSku = (order.items || []).filter((it) => !it.sku && it.slug);
-    if (needSku.length) {
-      const slugs = [...new Set(needSku.map((it) => it.slug))];
+    // Backfill SKU / colour / broken fallback images from live variants.
+    const needsImage = (img) =>
+      !img || /logo-splash\.png/i.test(img) || !/^https?:\/\//i.test(img);
+    const needLookup = (order.items || []).filter(
+      (it) => it.slug && (!it.sku || needsImage(it.image)),
+    );
+    if (needLookup.length) {
+      const slugs = [...new Set(needLookup.map((it) => it.slug))];
       const { data: variants } = await db
         .from('product_color_variants')
-        .select('slug, features, color_label')
+        .select('slug, features, color_label, hero_url')
         .in('slug', slugs);
       const bySlug = Object.fromEntries((variants || []).map((v) => [v.slug, v]));
       order.items = order.items.map((it) => {
-        if (it.sku) return it;
         const v = bySlug[it.slug];
         if (!v) return it;
-        const fromFeatures = Array.isArray(v.features)
-          ? String(v.features.find((f) => /^SKU\s/i.test(String(f))) || '').replace(
-              /^SKU\s+/i,
-              '',
-            )
-          : '';
+        const fromFeatures =
+          !it.sku && Array.isArray(v.features)
+            ? String(v.features.find((f) => /^SKU\s/i.test(String(f))) || '').replace(
+                /^SKU\s+/i,
+                '',
+              )
+            : '';
         return {
           ...it,
-          sku: fromFeatures.trim() || it.sku,
+          sku: it.sku || fromFeatures.trim() || '',
           colorLabel: it.colorLabel || v.color_label || '',
+          image: needsImage(it.image) && v.hero_url ? v.hero_url : it.image,
         };
       });
     }
