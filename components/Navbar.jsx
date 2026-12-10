@@ -453,9 +453,9 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* ——— Row 2: categories (scrollable on phone/tablet, centered on desktop) ——— */}
+        {/* ——— Row 2: categories (desktop / laptop only; mobile uses hamburger drawer) ——— */}
         <nav
-          className="relative z-10 block border-t border-white/12"
+          className="relative z-10 hidden border-t border-white/12 lg:block"
           aria-label="Categories"
         >
           <div className="mx-auto flex max-w-[1600px] items-center justify-start overflow-x-auto px-2.5 touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:px-4 lg:justify-center xl:px-8">
