@@ -20,6 +20,7 @@ const houseLinks = [
 
 /** Second row — product categories (full width, desktop) */
 const categoryLinks = [
+  { href: '/shop', label: 'All', match: 'shop' },
   { href: '/shop?category=earrings', label: 'Earrings', match: 'earrings' },
   { href: '/shop?category=bracelets', label: 'Bracelets', match: 'bracelets' },
   { href: '/shop?category=necklaces', label: 'Necklaces', match: 'necklaces' },
@@ -39,19 +40,6 @@ const categoryLinks = [
   },
   { href: '/shop?category=anklets', label: 'Anklets', match: 'anklets' },
   { href: '/shop?category=sets', label: 'Sets', match: 'sets' },
-];
-
-/** Mobile drawer — house + categories; Accessories expands to Chains / Brooches */
-const mobileLinks = [
-  ...houseLinks,
-  ...categoryLinks.flatMap((link) =>
-    link.children?.length
-      ? [
-          { href: link.href, label: link.label, match: link.match, section: true },
-          ...link.children,
-        ]
-      : [link],
-  ),
 ];
 
 function HouseIcon({ name, className = 'h-4 w-4' }) {
@@ -95,8 +83,8 @@ function CategoryLink({ link, active, onOpenMega, onCloseMega }) {
         if (link.mega) onOpenMega(link.mega);
         else onCloseMega();
       }}
-      className={`relative shrink-0 px-2.5 py-2.5 font-label text-[11px] font-medium tracking-[0.14em] uppercase transition-colors duration-300 sm:px-3 md:px-3.5 xl:px-4 xl:text-[12px] xl:tracking-[0.16em] ${
-        active ? 'text-white' : 'text-white/70 hover:text-white'
+      className={`relative shrink-0 px-2.5 py-2 font-label text-[10px] font-medium tracking-[0.13em] uppercase transition-colors duration-300 sm:px-3 sm:text-[11px] md:px-3.5 lg:py-2.5 xl:px-4 xl:text-[12px] xl:tracking-[0.16em] ${
+        active ? 'text-white' : 'text-white/75 hover:text-white'
       }`}
     >
       {link.label}
@@ -338,7 +326,7 @@ export default function Navbar() {
         onMouseLeave={scheduleCloseMega}
       >
         {/* ——— Row 1: house links · logo · utilities ——— */}
-        <div className="relative mx-auto grid h-[5rem] max-w-[1600px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 px-3 sm:h-[5.1rem] sm:gap-2 sm:px-4 md:h-[5.25rem] md:px-6 lg:px-8">
+        <div className="relative mx-auto grid h-[4.25rem] max-w-[1600px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 px-2.5 sm:h-[4.75rem] sm:gap-2 sm:px-4 md:h-[5.25rem] md:px-6 lg:px-8">
           <nav
             className="relative z-10 hidden min-w-0 items-center justify-start lg:flex"
             aria-label="House"
@@ -364,26 +352,40 @@ export default function Navbar() {
               </div>
             </div>
           </nav>
-          {/* Phone: account + search on the left so the logo stays clear */}
-          <div className="relative z-10 flex min-w-0 items-center justify-start gap-0 md:hidden">
-            <Link
-              href="/account"
-              aria-label="Account"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-white/85 transition-colors hover:text-white"
+          {/* Phone: menu + search on the left for a clean, balanced top bar */}
+          <div className="relative z-10 flex min-w-0 items-center justify-start gap-0.5 md:hidden">
+            <IconButton
+              aria-label="Open menu"
+              className="h-10 w-10"
+              onClick={() => setMenuOpen(true)}
             >
-              <IconAccount className="h-[1.3rem] w-[1.3rem]" />
-            </Link>
+              <span className="flex w-[1.2rem] flex-col gap-[5px]">
+                <span className="h-[1.5px] w-full rounded-full bg-white" />
+                <span className="h-[1.5px] w-3/4 rounded-full bg-white" />
+              </span>
+            </IconButton>
             <button
               type="button"
               aria-label="Search"
               onClick={() => setSearchOpen(true)}
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-white/85 transition-colors hover:text-white"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center text-white/85 transition-colors hover:text-white"
             >
-              <IconSearch className="h-[1.3rem] w-[1.3rem]" />
+              <IconSearch className="h-[1.2rem] w-[1.2rem]" />
             </button>
           </div>
-          {/* md–lg: balance the grid when house links are still hidden */}
-          <div className="relative z-10 hidden min-w-0 md:block lg:hidden" aria-hidden />
+          {/* md–lg: menu on the left to balance the utilities on the right */}
+          <div className="relative z-10 hidden min-w-0 items-center justify-start md:flex lg:hidden">
+            <IconButton
+              aria-label="Open menu"
+              className="h-10 w-10"
+              onClick={() => setMenuOpen(true)}
+            >
+              <span className="flex w-[1.25rem] flex-col gap-[5px]">
+                <span className="h-[1.5px] w-full rounded-full bg-white" />
+                <span className="h-[1.5px] w-3/4 rounded-full bg-white" />
+              </span>
+            </IconButton>
+          </div>
 
           <Link
             href="/"
@@ -391,20 +393,20 @@ export default function Navbar() {
             className="relative z-20 justify-self-center"
             onMouseEnter={scheduleCloseMega}
           >
-            <span className="relative block h-[4.5rem] w-[4.5rem] overflow-visible sm:h-[4.75rem] sm:w-[4.75rem] md:h-[5rem] md:w-[5rem] lg:h-[4.85rem] lg:w-[4.85rem] xl:h-[5.25rem] xl:w-[5.25rem]">
+            <span className="relative block h-[3.5rem] w-[3.5rem] overflow-visible sm:h-[4.15rem] sm:w-[4.15rem] md:h-[4.85rem] md:w-[4.85rem] xl:h-[5.25rem] xl:w-[5.25rem]">
               <Image
                 src="/logo-splash.png"
                 alt="Velvet Shell"
                 fill
                 priority
-                className="origin-center object-contain scale-[1.52] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.58] sm:scale-[1.32] sm:hover:scale-[1.38] lg:scale-[1.2] lg:hover:scale-[1.28] xl:scale-[1.28]"
-                sizes="(max-width: 640px) 120px, (max-width: 1024px) 96px, 110px"
+                className="origin-center object-contain scale-[1.2] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.26] sm:scale-[1.24] sm:hover:scale-[1.3] lg:scale-[1.2] lg:hover:scale-[1.28] xl:scale-[1.28]"
+                sizes="(max-width: 640px) 84px, (max-width: 1024px) 96px, 110px"
                 style={{ mixBlendMode: 'screen' }}
               />
             </span>
           </Link>
 
-          {/* Phone: bag · menu only — search moved left beside account */}
+          {/* Right utilities: phone shows account + bag; tablet+ shows search, wishlist, account, bag */}
           <div className="relative z-10 flex min-w-0 items-center justify-end gap-0.5 sm:gap-1.5">
             <button
               type="button"
@@ -433,41 +435,31 @@ export default function Navbar() {
             <Link
               href="/account"
               aria-label="Account"
-              className="hidden h-10 w-10 shrink-0 items-center justify-center text-white/85 transition-colors hover:text-white md:inline-flex"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center text-white/85 transition-colors hover:text-white"
             >
-              <IconAccount className="h-5 w-5" />
+              <IconAccount className="h-[1.2rem] w-[1.2rem] md:h-5 md:w-5" />
             </Link>
             <IconButton
               data-nav-cart
               aria-label={`Bag (${cartCount})`}
               onClick={() => setCartOpen(true)}
-              className="relative h-11 w-11 sm:h-11 sm:w-11"
+              className="relative h-10 w-10"
             >
-              <IconBag className="h-[1.3rem] w-[1.3rem] sm:h-5 sm:w-5" />
+              <IconBag className="h-[1.2rem] w-[1.2rem] md:h-5 md:w-5" />
               <span className="absolute top-1 right-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-white px-1 text-[9px] font-semibold text-[#5E062A] sm:top-1.5 sm:right-1">
                 {cartCount}
-              </span>
-            </IconButton>
-            <IconButton
-              aria-label="Open menu"
-              className="h-11 w-11 lg:hidden"
-              onClick={() => setMenuOpen(true)}
-            >
-              <span className="flex w-[1.3rem] flex-col gap-1.5">
-                <span className="h-px w-full bg-white" />
-                <span className="h-px w-full bg-white" />
               </span>
             </IconButton>
           </div>
         </div>
 
-        {/* ——— Row 2: categories (desktop / laptop) ——— */}
+        {/* ——— Row 2: categories (scrollable on phone/tablet, centered on desktop) ——— */}
         <nav
-          className="relative z-10 hidden border-t border-white/12 lg:block"
+          className="relative z-10 block border-t border-white/12"
           aria-label="Categories"
         >
-          <div className="mx-auto flex max-w-[1600px] items-center justify-center overflow-x-auto px-3 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden xl:px-8">
-            <div className="flex w-max min-w-0 flex-nowrap items-center justify-center gap-x-1 xl:gap-x-1.5">
+          <div className="mx-auto flex max-w-[1600px] items-center justify-start overflow-x-auto px-2.5 touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:px-4 lg:justify-center xl:px-8">
+            <div className="flex w-max min-w-0 flex-nowrap items-center gap-x-0.5 sm:gap-x-1 xl:gap-x-1.5">
               {categoryLinks.map((link) => (
                 <CategoryLink
                   key={link.label}
@@ -498,93 +490,149 @@ export default function Navbar() {
               backgroundPosition: 'center',
             }}
           >
-            <div className="mx-auto flex h-[5rem] max-w-[1600px] items-center justify-between px-3 sm:h-[5.1rem] sm:px-4 md:px-8">
+            <div className="mx-auto flex h-[4.25rem] max-w-[1600px] items-center justify-between border-b border-white/12 px-4 sm:h-[4.75rem] md:px-8">
               <Link
                 href="/"
                 aria-label="Velvet Shell home"
-                className="relative block h-[4.5rem] w-[4.5rem] overflow-visible sm:h-[4.75rem] sm:w-[4.75rem]"
+                className="relative block h-[3.25rem] w-[3.25rem] overflow-visible sm:h-[3.75rem] sm:w-[3.75rem]"
                 onClick={() => setMenuOpen(false)}
               >
                 <Image
                   src="/logo-splash.png"
                   alt=""
                   fill
-                  className="origin-center object-contain scale-[1.52] sm:scale-[1.32]"
-                  sizes="120px"
+                  className="origin-center object-contain scale-[1.2]"
+                  sizes="84px"
                   style={{ mixBlendMode: 'screen' }}
                 />
               </Link>
               <button
                 type="button"
-                className="text-[15px] font-medium text-white/80"
+                className="rounded-full border border-white/25 px-3.5 py-1.5 font-label text-[10px] tracking-[0.16em] text-white/90 uppercase transition-colors hover:border-white/50 hover:text-white"
                 onClick={() => setMenuOpen(false)}
               >
                 Close
               </button>
             </div>
 
-            <div className="flex h-[calc(100%-7rem)] flex-col justify-between overflow-y-auto px-5 pb-10 sm:px-6 sm:pb-12">
-              <nav className="mt-2 flex flex-col gap-0 sm:mt-4 sm:gap-0.5">
-                <p className="mb-1.5 font-label text-[9px] tracking-[0.2em] text-gold/90 uppercase sm:mb-2 sm:text-[10px] sm:tracking-[0.22em]">
-                  Menu
-                </p>
-                {mobileLinks.map((link, i) => (
-                  <motion.div
-                    key={link.label}
-                    initial={{ y: 20, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    transition={{ delay: 0.03 * i, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                  >
-                    <Link
-                      href={link.href}
-                      onClick={() => setMenuOpen(false)}
-                      className={`flex items-center gap-2 py-1.5 text-[1.2rem] font-semibold tracking-[0.04em] uppercase sm:gap-2.5 sm:py-2 sm:text-[1.45rem] ${
-                        link.section
-                          ? 'mt-2.5 text-[0.8rem] tracking-[0.16em] text-gold/90 sm:mt-3 sm:text-[0.9rem] sm:tracking-[0.18em]'
-                          : isActive(link)
-                            ? 'text-white'
-                            : 'text-white/75'
-                      } ${link.match === 'brooches' || link.match === 'chains' ? 'pl-2.5 text-[1.05rem] sm:pl-3 sm:text-[1.25rem]' : ''}`}
-                    >
-                      {link.icon ? <HouseIcon name={link.icon} className="h-5 w-5" /> : null}
-                      <span>{link.label}</span>
-                    </Link>
-                  </motion.div>
-                ))}
-              </nav>
+            <div className="flex h-[calc(100%-4.5rem)] flex-col justify-between overflow-y-auto px-5 py-6 sm:px-6 sm:py-8">
+              <div className="space-y-6">
+                {/* House links */}
+                <div>
+                  <p className="mb-2.5 font-label text-[9px] tracking-[0.22em] text-gold/90 uppercase">
+                    Velvet Shell
+                  </p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {houseLinks.map((link) => (
+                      <Link
+                        key={link.label}
+                        href={link.href}
+                        onClick={() => setMenuOpen(false)}
+                        className={`flex items-center justify-center gap-1.5 rounded-full border px-3 py-2 font-label text-[10px] font-medium tracking-[0.14em] uppercase transition-colors ${
+                          isActive(link)
+                            ? 'border-gold/70 bg-white/12 text-white'
+                            : 'border-white/15 bg-white/5 text-white/80 hover:border-white/30 hover:text-white'
+                        }`}
+                      >
+                        {link.icon ? <HouseIcon name={link.icon} className="h-3.5 w-3.5" /> : null}
+                        <span>{link.label}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
 
-              <div className="border-t border-white/10 pt-8">
-                <p className="font-label text-[10px] tracking-[0.22em] text-gold/90 uppercase">
-                  Follow
-                </p>
-                <SocialLinks variant="drawer" className="mt-3" />
-                <div className="mt-6 flex items-center gap-6 text-white/80">
+                {/* Shop categories — 2-column structured grid */}
+                <div>
+                  <p className="mb-2.5 font-label text-[9px] tracking-[0.22em] text-gold/90 uppercase">
+                    Shop by category
+                  </p>
+                  <nav className="grid grid-cols-2 gap-x-4 gap-y-1">
+                    {categoryLinks.map((link) => (
+                      <div key={link.label} className={link.children?.length ? 'col-span-2 mt-1 border-y border-white/10 py-2' : ''}>
+                        <Link
+                          href={link.href}
+                          onClick={() => setMenuOpen(false)}
+                          className={`block py-2 text-[1.05rem] font-medium tracking-[0.06em] uppercase transition-colors sm:text-[1.15rem] ${
+                            isActive(link) ? 'text-gold' : 'text-white/90 hover:text-white'
+                          }`}
+                        >
+                          {link.label}
+                        </Link>
+                        {link.children?.length ? (
+                          <div className="mt-0.5 flex flex-wrap gap-2 pb-1">
+                            {link.children.map((child) => (
+                              <Link
+                                key={child.label}
+                                href={child.href}
+                                onClick={() => setMenuOpen(false)}
+                                className={`rounded-full border px-3 py-1 font-label text-[10px] tracking-[0.14em] uppercase transition-colors ${
+                                  isActive(child)
+                                    ? 'border-gold/70 bg-white/12 text-white'
+                                    : 'border-white/18 text-white/75 hover:border-white/35 hover:text-white'
+                                }`}
+                              >
+                                {child.label}
+                              </Link>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </nav>
+                </div>
+              </div>
+
+              <div className="mt-8 border-t border-white/12 pt-5">
+                <div className="grid grid-cols-4 gap-2">
                   <button
                     type="button"
-                    aria-label="Search"
                     onClick={() => {
                       setMenuOpen(false);
                       setSearchOpen(true);
                     }}
+                    className="flex flex-col items-center gap-1 rounded-xl bg-white/5 py-2.5 text-white/85 transition-colors hover:bg-white/10 hover:text-white"
                   >
-                    <IconSearch className="h-6 w-6" />
+                    <IconSearch className="h-5 w-5" />
+                    <span className="font-label text-[9px] tracking-[0.12em] uppercase">Search</span>
                   </button>
-                  <Link href="/wishlist" aria-label="Wishlist" onClick={() => setMenuOpen(false)}>
-                    <IconWishlist className="h-6 w-6" />
+                  <Link
+                    href="/wishlist"
+                    onClick={() => setMenuOpen(false)}
+                    className="relative flex flex-col items-center gap-1 rounded-xl bg-white/5 py-2.5 text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <IconWishlist className="h-5 w-5" />
+                    <span className="font-label text-[9px] tracking-[0.12em] uppercase">
+                      Saved{wishlistCount > 0 ? ` (${wishlistCount})` : ''}
+                    </span>
                   </Link>
-                  <Link href="/account" aria-label="Account" onClick={() => setMenuOpen(false)}>
-                    <IconAccount className="h-6 w-6" />
+                  <Link
+                    href="/account"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex flex-col items-center gap-1 rounded-xl bg-white/5 py-2.5 text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <IconAccount className="h-5 w-5" />
+                    <span className="font-label text-[9px] tracking-[0.12em] uppercase">Account</span>
                   </Link>
                   <button
                     type="button"
-                    aria-label="Bag"
                     onClick={() => {
                       setMenuOpen(false);
                       setCartOpen(true);
                     }}
+                    className="flex flex-col items-center gap-1 rounded-xl bg-white/5 py-2.5 text-white/85 transition-colors hover:bg-white/10 hover:text-white"
                   >
-                    <IconBag className="h-6 w-6" />
+                    <IconBag className="h-5 w-5" />
+                    <span className="font-label text-[9px] tracking-[0.12em] uppercase">
+                      Bag ({cartCount})
+                    </span>
                   </button>
+                </div>
+
+                <div className="mt-5 flex items-center justify-between">
+                  <p className="font-label text-[9px] tracking-[0.22em] text-gold/90 uppercase">
+                    Follow
+                  </p>
+                  <SocialLinks variant="drawer" />
                 </div>
               </div>
             </div>

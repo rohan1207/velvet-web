@@ -365,6 +365,14 @@ export default function ShopExperience({
     router.replace(href, { scroll: false });
   };
 
+  /** Pick one collection (or all) from the category sub-strip; keeps other facets. */
+  const selectCollection = (slug) => {
+    const collections = slug ? [slug] : [];
+    setDraft((prev) => ({ ...prev, collections }));
+    setApplied((prev) => ({ ...prev, collections }));
+    replaceShopUrl(buildShopHref({ category, collection: slug || 'all', q: query }));
+  };
+
   const updateCategory = (nextCategory) => {
     setCategory(nextCategory);
     // Clear filters immediately so the new category isn’t stuck on stale price/colour cuts
@@ -374,6 +382,37 @@ export default function ShopExperience({
     setFiltersOpen(false);
     replaceShopUrl(buildShopHref({ category: nextCategory, q: query }));
   };
+
+  /**
+   * Sub-strip under the title (replaces the top category strip on category pages,
+   * which duplicates the navbar). Accessories → Chains / Brooches;
+   * other categories → the collections their products belong to.
+   */
+  const subPills = (() => {
+    if (category === 'all') return [];
+    if (['accessories', 'chains', 'brooches'].includes(category)) {
+      const pills = [{ key: 'accessories', label: 'All accessories', active: category === 'accessories', onClick: () => updateCategory('accessories') }];
+      for (const sub of [
+        { slug: 'chains', label: 'Chains' },
+        { slug: 'brooches', label: 'Brooches' },
+      ]) {
+        if (!products.some((p) => productMatchesShopCategory(p.category, sub.slug))) continue;
+        pills.push({ key: sub.slug, label: sub.label, active: category === sub.slug, onClick: () => updateCategory(sub.slug) });
+      }
+      return pills;
+    }
+    if (!filterOptions.collections.length) return [];
+    const activeSlug = applied.collections.length === 1 ? applied.collections[0] : null;
+    return [
+      { key: '__all', label: 'All', active: !activeSlug, onClick: () => selectCollection(null) },
+      ...filterOptions.collections.map((c) => ({
+        key: c.slug,
+        label: c.name,
+        active: activeSlug === c.slug,
+        onClick: () => selectCollection(c.slug),
+      })),
+    ];
+  })();
 
   const revealProducts = () => {
     // Keep the listing in view after Apply — never dump users on banners or footer.
@@ -446,44 +485,63 @@ export default function ShopExperience({
         label={`${hero.name} banners`}
       />
 
-      <section id="shop-edit" className="scroll-mt-4 bg-white pb-20 pt-8 md:pb-24 md:pt-16">
+      <section id="shop-edit" className="scroll-mt-4 bg-white pb-16 pt-6 md:pb-20 md:pt-9">
         <div className="mx-auto max-w-[1600px] px-4 sm:px-5 md:px-10">
-          {/* Title + single-line category pills (never wrap) */}
-          <div className="flex flex-col gap-4 md:gap-6">
-            <div>
+          {/* Title + single-line pills: side-by-side only when few pills fit cleanly; otherwise full-width horizontal scroll */}
+          <div
+            className={`flex flex-col gap-3 md:gap-4 ${
+              category !== 'all' && subPills.length > 0 && subPills.length <= 4
+                ? 'lg:flex-row lg:items-end lg:justify-between lg:gap-6'
+                : ''
+            }`}
+          >
+            <div className="min-w-0">
               <p className="font-label text-[10px] tracking-[0.18em] text-gold uppercase md:text-[11px]">
                 Shop now
               </p>
-              <h2 className="font-display mt-2 text-[1.85rem] leading-[1.1] text-ink sm:text-4xl md:mt-3 md:text-5xl">
+              <h2 className="font-display mt-1.5 text-[1.85rem] leading-[1.1] text-ink sm:text-4xl md:mt-2 md:text-5xl">
                 {activeCategory ? activeCategory.name : 'The collection, edited.'}
               </h2>
-              <p className="mt-2 max-w-md text-[13px] font-light leading-relaxed text-ink/80 sm:mt-3 sm:text-sm md:text-ink/85">
+              <p className="mt-1.5 max-w-md text-[13px] font-light leading-relaxed text-ink/80 sm:mt-2 sm:text-sm md:text-ink/85">
                 {activeCategory
                   ? activeCategory.line
                   : 'Nature-inspired jewellery in silver and gold — selected for softness, detail, and presence.'}
               </p>
             </div>
 
-            <div className="chip-scroll-wrap -mx-4 px-4 sm:-mx-5 sm:px-5 md:mx-0 md:px-0">
-              <div className="chip-scroll lg:justify-end">
-                <CategoryPill active={category === 'all'} onClick={() => updateCategory('all')}>
+            {category === 'all' ? (
+              <ScrollablePills>
+                <CategoryPill active onClick={() => updateCategory('all')}>
                   All
                 </CategoryPill>
-                {shopCategories.map((item) => (
-                  <CategoryPill
-                    key={item.slug}
-                    active={category === item.slug}
-                    onClick={() => updateCategory(item.slug)}
-                  >
-                    {item.name}
+                {shopCategories
+                  .filter((item) => item.slug !== 'chains' && item.slug !== 'brooches')
+                  .map((item) => (
+                    <CategoryPill
+                      key={item.slug}
+                      active={false}
+                      onClick={() => updateCategory(item.slug)}
+                    >
+                      {item.name}
+                    </CategoryPill>
+                  ))}
+              </ScrollablePills>
+            ) : subPills.length > 0 ? (
+              <ScrollablePills
+                alignRight={subPills.length <= 4}
+                className={subPills.length <= 4 ? 'lg:shrink-0' : 'w-full min-w-0'}
+              >
+                {subPills.map((pill) => (
+                  <CategoryPill key={pill.key} active={pill.active} onClick={pill.onClick}>
+                    {pill.label}
                   </CategoryPill>
                 ))}
-              </div>
-            </div>
+              </ScrollablePills>
+            ) : null}
           </div>
 
           {/* Spacer only — keep margin off the sticky bar so it can sit flush under the nav. */}
-          <div className="h-5 sm:h-8" aria-hidden />
+          <div className="h-4 sm:h-5" aria-hidden />
 
           {/* Sticky strip: measured header height, 1px overlap + white seal kills any slit. */}
           <div
@@ -491,7 +549,7 @@ export default function ShopExperience({
             className="sticky z-30 -mx-4 border-b border-ink/8 bg-white px-4 py-2.5 sm:-mx-5 sm:px-5 sm:py-3 md:mx-0 md:px-0"
             style={{
               top: 'calc(var(--site-header-h, calc(var(--site-promo-h) + var(--site-nav-h) + env(safe-area-inset-top, 0px))) - 1px)',
-              boxShadow: '0 -24px 0 0 #fff',
+              boxShadow: '0 -4px 0 0 #fff',
             }}
           >
             <div className="flex flex-col gap-2 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] md:items-center md:gap-4">
@@ -600,7 +658,7 @@ export default function ShopExperience({
 
           <div
             id="shop-products"
-            className="mt-6 min-h-[32rem] scroll-mt-[calc(var(--site-header-h,5rem)+4.75rem)] md:min-h-[40rem]"
+            className="mt-4 min-h-[32rem] scroll-mt-[calc(var(--site-header-h,5rem)+4.75rem)] md:mt-5 md:min-h-[40rem]"
           >
               {catalogLoading ? (
                 <ProductGridSkeleton count={8} className="lg:grid-cols-4" />
@@ -725,6 +783,125 @@ function PairUpWith({ categories = [], currentCategory, onSelect }) {
           </Link>
         ))}
       </div>
+    </div>
+  );
+}
+
+function ScrollablePills({ children, alignRight = false, className = '' }) {
+  const ref = useRef(null);
+  const dragRef = useRef({ down: false, startX: 0, startLeft: 0, moved: false });
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const sync = () => {
+      const left = el.scrollLeft > 4;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+      setEdges((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+    };
+    const onWheel = (e) => {
+      if (el.scrollWidth <= el.clientWidth + 2) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        el.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    };
+    sync();
+    el.addEventListener('scroll', sync, { passive: true });
+    el.addEventListener('wheel', onWheel, { passive: false });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', sync);
+    return () => {
+      el.removeEventListener('scroll', sync);
+      el.removeEventListener('wheel', onWheel);
+      ro?.disconnect();
+      window.removeEventListener('resize', sync);
+    };
+  }, [children]);
+
+  const onMouseDown = (e) => {
+    if (e.button !== 0) return;
+    const el = ref.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 2) return;
+    dragRef.current = { down: true, startX: e.clientX, startLeft: el.scrollLeft, moved: false };
+    const onMove = (ev) => {
+      if (!dragRef.current.down) return;
+      const dx = ev.clientX - dragRef.current.startX;
+      if (Math.abs(dx) > 5) dragRef.current.moved = true;
+      el.scrollLeft = dragRef.current.startLeft - dx;
+    };
+    const onUp = () => {
+      dragRef.current.down = false;
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      window.setTimeout(() => {
+        dragRef.current.moved = false;
+      }, 0);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  const onClickCapture = (e) => {
+    if (dragRef.current.moved) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
+  const scrollBy = (dir) => {
+    ref.current?.scrollBy({ left: dir * 280, behavior: 'smooth' });
+  };
+
+  return (
+    <div className={`relative -mx-4 md:mx-0 ${className}`}>
+      <div
+        ref={ref}
+        onMouseDown={onMouseDown}
+        onClickCapture={onClickCapture}
+        className="w-full overflow-x-auto overflow-y-hidden px-4 py-1 touch-pan-x select-none [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden sm:px-5 md:px-0"
+        style={{ WebkitOverflowScrolling: 'touch' }}
+      >
+        <div
+          className={`flex w-max min-w-full flex-nowrap items-center gap-1.5 ${
+            alignRight ? 'lg:justify-end' : 'justify-start'
+          }`}
+        >
+          {children}
+        </div>
+      </div>
+
+      {edges.left ? (
+        <div className="pointer-events-none absolute inset-y-0 left-0 hidden items-center bg-gradient-to-r from-white via-white/95 to-transparent pr-5 md:flex">
+          <button
+            type="button"
+            aria-label="Scroll collections left"
+            onClick={() => scrollBy(-1)}
+            className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border border-ink/12 bg-white text-ink/75 shadow-sm transition-colors hover:border-burgundy/35 hover:text-burgundy"
+          >
+            <svg viewBox="0 0 16 16" fill="none" className="h-3.5 w-3.5" aria-hidden>
+              <path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </div>
+      ) : null}
+
+      {edges.right ? (
+        <div className="pointer-events-none absolute inset-y-0 right-0 hidden items-center bg-gradient-to-l from-white via-white/95 to-transparent pl-5 md:flex">
+          <button
+            type="button"
+            aria-label="Scroll collections right"
+            onClick={() => scrollBy(1)}
+            className="pointer-events-auto flex h-7 w-7 items-center justify-center rounded-full border border-ink/12 bg-white text-ink/75 shadow-sm transition-colors hover:border-burgundy/35 hover:text-burgundy"
+          >
+            <svg viewBox="0 0 16 16" fill="none" className="h-3.5 w-3.5" aria-hidden>
+              <path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
