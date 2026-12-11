@@ -42,14 +42,12 @@ function imageUrls(list = []) {
 
 /**
  * The single rule for card images (cover + hover both come from this list):
- * active colour's gallery (its hero first) → else set gallery → else set image.
+ * the active colour's gallery (its hero first), else the set's main image.
  * Cover = images[0], hover = images[1].
  */
-function cardImagesFor(colour, setGallery = [], fallbackImage = '') {
+function cardImagesFor(colour, fallbackImage = '') {
   const colourImages = imageUrls([colour?.heroUrl, ...(colour?.gallery || [])]);
   if (colourImages.length) return colourImages;
-  const setImages = imageUrls(setGallery);
-  if (setImages.length) return setImages;
   return imageUrls([fallbackImage]);
 }
 
@@ -182,8 +180,8 @@ export default function SetCard({ set, index = 0, className = '', showQuickView 
 
   // Cover = first image, hover = second image, both from the same list.
   const images = useMemo(
-    () => cardImagesFor(activeColour, set.setGallery ?? set.gallery, set.image),
-    [activeColour, set.setGallery, set.gallery, set.image],
+    () => cardImagesFor(activeColour, set.image),
+    [activeColour, set.image],
   );
   const image = images[0] || '';
   const hoverImage = images[1] || '';

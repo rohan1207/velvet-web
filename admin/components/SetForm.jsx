@@ -320,10 +320,6 @@ export default function SetForm({ initial = null }) {
     }));
   }
 
-  function editSetGallery(action, index) {
-    setForm((f) => ({ ...f, gallery: editGalleryList(f.gallery, action, index) }));
-  }
-
   async function uploadFiles(files, { colourId = null } = {}) {
     setUploading(true);
     setColourUploadId(colourId || '');
@@ -351,12 +347,6 @@ export default function SetForm({ initial = null }) {
           };
         });
         setNotice(`Added ${uploaded.length} image(s) to the colour gallery — click Save set to publish.`);
-      } else {
-        setForm((f) => {
-          const gallery = mergeGallery(f.gallery, uploaded);
-          return { ...f, gallery, heroUrl: f.heroUrl || gallery[0]?.url || '' };
-        });
-        setNotice(`Added ${uploaded.length} image(s) to the set gallery — click Save set to publish.`);
       }
     } catch (err) {
       setError(err.message || 'Upload failed');
@@ -392,8 +382,8 @@ export default function SetForm({ initial = null }) {
         colourVariants,
         setSku: f.setSku,
         priceOverride: f.priceOverride === '' ? null : Number(f.priceOverride),
-        // Card cover comes from the primary colour; set gallery is the fallback.
-        heroUrl: primary?.heroUrl || f.gallery?.[0]?.url || f.heroUrl || '',
+        // Card cover comes from the primary colour's gallery.
+        heroUrl: primary?.heroUrl || f.heroUrl || '',
         gallery: f.gallery,
         badge: f.badge,
         status: f.status,
@@ -557,28 +547,6 @@ export default function SetForm({ initial = null }) {
         </div>
       </section>
 
-      <section className="card space-y-4 p-5">
-        <div>
-          <p className="font-label text-[10px] tracking-[0.16em] text-[#7a736c] uppercase">
-            Set gallery (fallback)
-          </p>
-          <p className="mt-1 max-w-xl text-sm text-[#7a736c]">
-            Used on the card for any colour that has no gallery of its own. First image is the
-            cover, second image shows on hover.
-          </p>
-        </div>
-        <GalleryEditor
-          images={form.gallery || []}
-          busy={uploading && !colourUploadId}
-          disabled={uploading}
-          addLabel="+ Add set images"
-          emptyText="No set gallery yet. Colours without their own gallery will show no card images."
-          onAdd={(files) => uploadFiles(files)}
-          onEdit={editSetGallery}
-          onClear={() => patch({ gallery: [] })}
-        />
-      </section>
-
       <section className="card space-y-5 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -587,7 +555,7 @@ export default function SetForm({ initial = null }) {
             </p>
             <p className="mt-1 max-w-xl text-sm text-[#7a736c]">
               Each colour has its own gallery (e.g. Gold, Silver). First image = card cover,
-              second image = hover. A colour with no images uses the set gallery above.
+              second image = hover. A colour with no images shows the set's main image.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -625,7 +593,7 @@ export default function SetForm({ initial = null }) {
                     busy={busy}
                     disabled={uploading}
                     addLabel={`+ Add ${colour.label || 'colour'} images`}
-                    emptyText={`No ${colour.label || 'colour'} gallery yet — card uses the set gallery.`}
+                    emptyText={`No ${colour.label || 'colour'} gallery yet — card shows the set's main image.`}
                     onAdd={(files) => uploadFiles(files, { colourId: colour.id })}
                     onEdit={(action, index) => editColourGallery(colour.id, action, index)}
                     onClear={() => patchColour(colour.id, { heroUrl: '', gallery: [] })}
