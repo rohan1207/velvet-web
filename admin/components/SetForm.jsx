@@ -82,6 +82,108 @@ function fromInitial(initial) {
   };
 }
 
+/** Append uploaded images, skipping URLs already in the gallery. */
+function mergeGallery(existing = [], added = []) {
+  const next = [...(existing || [])];
+  for (const img of added) {
+    if (!next.some((g) => g.url === img.url)) next.push(img);
+  }
+  return next;
+}
+
+/** action: 'cover' moves the image to index 0; 'remove' drops it. */
+function editGalleryList(list = [], action, index) {
+  const next = [...(list || [])];
+  if (action === 'remove') {
+    next.splice(index, 1);
+    return next;
+  }
+  if (action === 'cover' && index > 0) {
+    const [img] = next.splice(index, 1);
+    next.unshift(img);
+  }
+  return next;
+}
+
+function withGallery(colour, gallery) {
+  return { ...colour, gallery, heroUrl: gallery[0]?.url || '' };
+}
+
+function GalleryEditor({ images = [], busy = false, disabled = false, addLabel, emptyText, onAdd, onEdit, onClear }) {
+  return (
+    <div className="space-y-3">
+      <label
+        className={`relative flex cursor-pointer items-center justify-center rounded-xl border border-dashed border-[#2d2b2b]/20 bg-[#faf7f2] px-4 py-3 text-center ${
+          disabled ? 'opacity-60' : ''
+        }`}
+      >
+        <span className="font-label text-[10px] tracking-[0.14em] text-[#5e062a] uppercase">
+          {busy ? 'Uploading…' : addLabel}
+        </span>
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          className="absolute inset-0 cursor-pointer opacity-0"
+          disabled={disabled}
+          onChange={(e) => {
+            const files = [...(e.target.files || [])];
+            e.target.value = '';
+            if (files.length) onAdd(files);
+          }}
+        />
+      </label>
+
+      {images.length ? (
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {images.map((img, i) => (
+            <li
+              key={`${img.url}-${i}`}
+              className="relative aspect-square overflow-hidden rounded-lg border border-[#2d2b2b]/10 bg-white"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={img.url} alt="" className="h-full w-full object-contain p-1" />
+              {i === 0 ? (
+                <span className="absolute top-1 left-1 rounded-full bg-white/95 px-1.5 py-0.5 font-label text-[8px] tracking-[0.12em] text-[#3a342f] uppercase ring-1 ring-[#2d2b2b]/10">
+                  Cover
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onEdit('cover', i)}
+                  className="absolute top-1 left-1 rounded-full bg-white/95 px-1.5 py-0.5 font-label text-[8px] tracking-[0.12em] text-[#5e062a] uppercase ring-1 ring-[#2d2b2b]/10"
+                >
+                  Make cover
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Remove image"
+                onClick={() => onEdit('remove', i)}
+                className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-white/95 text-[12px] leading-none text-[#5e062a] ring-1 ring-[#2d2b2b]/10"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs text-amber-800">{emptyText}</p>
+      )}
+
+      {images.length ? (
+        <button
+          type="button"
+          className="text-[11px] tracking-[0.12em] text-[#5e062a] uppercase"
+          onClick={onClear}
+        >
+          Clear gallery
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export default function SetForm({ initial = null }) {
   const router = useRouter();
   const [form, setForm] = useState(() => fromInitial(initial));
@@ -209,6 +311,19 @@ export default function SetForm({ initial = null }) {
     }));
   }
 
+  function editColourGallery(colourId, action, index) {
+    setForm((f) => ({
+      ...f,
+      colourVariants: (f.colourVariants || []).map((c) =>
+        c.id === colourId ? withGallery(c, editGalleryList(c.gallery, action, index)) : c,
+      ),
+    }));
+  }
+
+  function editSetGallery(action, index) {
+    setForm((f) => ({ ...f, gallery: editGalleryList(f.gallery, action, index) }));
+  }
+
   async function uploadFiles(files, { colourId = null } = {}) {
     setUploading(true);
     setColourUploadId(colourId || '');
@@ -224,39 +339,24 @@ export default function SetForm({ initial = null }) {
         uploaded.push({ url: data.url, kind: 'image' });
       }
       if (colourId) {
-        const nextHero = uploaded[0]?.url || '';
         setForm((f) => {
-          const colourVariants = (f.colourVariants || []).map((c) => {
-            if (c.id !== colourId) return c;
-            // New upload becomes this colour's hero (replace, not keep old).
-            const gallery = nextHero
-              ? [
-                  { url: nextHero, kind: 'image' },
-                  ...(c.gallery || []).filter((g) => g.url !== nextHero),
-                ]
-              : [...(c.gallery || []), ...uploaded];
-            return {
-              ...c,
-              gallery,
-              heroUrl: nextHero || c.heroUrl || gallery[0]?.url || '',
-            };
-          });
+          const colourVariants = (f.colourVariants || []).map((c) =>
+            c.id === colourId ? withGallery(c, mergeGallery(c.gallery, uploaded)) : c,
+          );
           const uploadedColour = colourVariants.find((c) => c.id === colourId);
           return {
             ...f,
             colourVariants,
-            heroUrl: uploadedColour?.isPrimary
-              ? nextHero || f.heroUrl
-              : f.heroUrl,
+            heroUrl: uploadedColour?.isPrimary ? uploadedColour.heroUrl || f.heroUrl : f.heroUrl,
           };
         });
-        setNotice('Colour hero uploaded — click Save set to publish it on cards.');
+        setNotice(`Added ${uploaded.length} image(s) to the colour gallery — click Save set to publish.`);
       } else {
         setForm((f) => {
-          const gallery = [...(f.gallery || []), ...uploaded];
-          const heroUrl = f.heroUrl || gallery[0]?.url || '';
-          return { ...f, gallery, heroUrl };
+          const gallery = mergeGallery(f.gallery, uploaded);
+          return { ...f, gallery, heroUrl: f.heroUrl || gallery[0]?.url || '' };
         });
+        setNotice(`Added ${uploaded.length} image(s) to the set gallery — click Save set to publish.`);
       }
     } catch (err) {
       setError(err.message || 'Upload failed');
@@ -292,7 +392,8 @@ export default function SetForm({ initial = null }) {
         colourVariants,
         setSku: f.setSku,
         priceOverride: f.priceOverride === '' ? null : Number(f.priceOverride),
-        heroUrl: f.heroUrl || primary?.heroUrl || '',
+        // Card cover comes from the primary colour; set gallery is the fallback.
+        heroUrl: primary?.heroUrl || f.gallery?.[0]?.url || f.heroUrl || '',
         gallery: f.gallery,
         badge: f.badge,
         status: f.status,
@@ -456,15 +557,37 @@ export default function SetForm({ initial = null }) {
         </div>
       </section>
 
+      <section className="card space-y-4 p-5">
+        <div>
+          <p className="font-label text-[10px] tracking-[0.16em] text-[#7a736c] uppercase">
+            Set gallery (fallback)
+          </p>
+          <p className="mt-1 max-w-xl text-sm text-[#7a736c]">
+            Used on the card for any colour that has no gallery of its own. First image is the
+            cover, second image shows on hover.
+          </p>
+        </div>
+        <GalleryEditor
+          images={form.gallery || []}
+          busy={uploading && !colourUploadId}
+          disabled={uploading}
+          addLabel="+ Add set images"
+          emptyText="No set gallery yet. Colours without their own gallery will show no card images."
+          onAdd={(files) => uploadFiles(files)}
+          onEdit={editSetGallery}
+          onClear={() => patch({ gallery: [] })}
+        />
+      </section>
+
       <section className="card space-y-5 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="font-label text-[10px] tracking-[0.16em] text-[#7a736c] uppercase">
-              Colour heroes (required for card swatches)
+              Colours &amp; galleries
             </p>
             <p className="mt-1 max-w-xl text-sm text-[#7a736c]">
-              Upload a set photo for each colour. Storefront swatches only swap the card image when
-              that colour has a hero — then click Save set.
+              Each colour has its own gallery (e.g. Gold, Silver). First image = card cover,
+              second image = hover. A colour with no images uses the set gallery above.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -496,45 +619,18 @@ export default function SetForm({ initial = null }) {
                 key={colour.id}
                 className="overflow-hidden rounded-2xl border border-[#2d2b2b]/10 bg-white"
               >
-                <label
-                  className={`relative flex aspect-[4/5] cursor-pointer flex-col items-center justify-center bg-[#faf7f2] ${
-                    busy ? 'opacity-70' : ''
-                  }`}
-                >
-                  {colour.heroUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={colour.heroUrl}
-                      alt=""
-                      className="absolute inset-0 h-full w-full object-contain p-4"
-                    />
-                  ) : (
-                    <div className="relative z-[1] px-6 text-center">
-                      <p className="font-label text-[11px] tracking-[0.16em] text-[#5e062a] uppercase">
-                        {busy ? 'Uploading…' : 'Click to upload hero'}
-                      </p>
-                      <p className="mt-2 text-sm text-[#7a736c]">
-                        Image for <strong>{colour.label || 'this colour'}</strong>
-                      </p>
-                    </div>
-                  )}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="absolute inset-0 z-[2] cursor-pointer opacity-0"
+                <div className="p-4 pb-0">
+                  <GalleryEditor
+                    images={colour.gallery || []}
+                    busy={busy}
                     disabled={uploading}
-                    onChange={(e) => {
-                      const files = [...(e.target.files || [])];
-                      e.target.value = '';
-                      if (files.length) uploadFiles(files, { colourId: colour.id });
-                    }}
+                    addLabel={`+ Add ${colour.label || 'colour'} images`}
+                    emptyText={`No ${colour.label || 'colour'} gallery yet — card uses the set gallery.`}
+                    onAdd={(files) => uploadFiles(files, { colourId: colour.id })}
+                    onEdit={(action, index) => editColourGallery(colour.id, action, index)}
+                    onClear={() => patchColour(colour.id, { heroUrl: '', gallery: [] })}
                   />
-                  {colour.heroUrl ? (
-                    <span className="absolute bottom-3 left-1/2 z-[3] -translate-x-1/2 rounded-full bg-white/95 px-3 py-1.5 font-label text-[9px] tracking-[0.14em] text-[#3a342f] uppercase ring-1 ring-[#2d2b2b]/10">
-                      {busy ? 'Uploading…' : 'Replace hero'}
-                    </span>
-                  ) : null}
-                </label>
+                </div>
 
                 <div className="space-y-3 border-t border-[#2d2b2b]/8 p-4">
                   <div className="flex flex-wrap items-center gap-3">
@@ -588,17 +684,10 @@ export default function SetForm({ initial = null }) {
                       Primary on card
                     </label>
                     <div className="flex items-center gap-3">
-                      {colour.heroUrl ? (
-                        <button
-                          type="button"
-                          className="text-[11px] text-[#5e062a]"
-                          onClick={() => patchColour(colour.id, { heroUrl: '', gallery: [] })}
-                        >
-                          Clear image
-                        </button>
-                      ) : (
-                        <span className="text-[11px] text-amber-800">No hero yet</span>
-                      )}
+                      <span className="text-[11px] text-[#7a736c]">
+                        {(colour.gallery || []).length} image
+                        {(colour.gallery || []).length === 1 ? '' : 's'}
+                      </span>
                       <button
                         type="button"
                         className="text-[11px] tracking-[0.12em] text-[#5e062a] uppercase"

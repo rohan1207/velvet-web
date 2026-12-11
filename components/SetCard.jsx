@@ -24,38 +24,33 @@ function sameImageUrl(a = '', b = '') {
   return strip(a) === strip(b);
 }
 
-function galleryForColour(colour, fallbackGallery = [], fallbackHero = '') {
-  const fromColour = Array.isArray(colour?.gallery)
-    ? colour.gallery.map(mediaUrl).filter(Boolean)
-    : [];
-  const hero = mediaUrl(colour?.heroUrl);
-  const list = [...(hero ? [hero] : []), ...fromColour, ...fallbackGallery, fallbackHero]
-    .map((u) => String(u || '').trim())
-    .filter(Boolean);
-  const unique = [];
-  for (const url of list) {
-    if (unique.some((u) => sameImageUrl(u, url))) continue;
-    unique.push(url);
-  }
-  return unique;
+function isVideoUrl(url) {
+  return /\.(mp4|webm|mov)(\?|$)/i.test(url);
 }
 
-/** Hover alternate: set gallery, then any member hero/gallery that isn't the cover. */
-function resolveSetHoverImage(cover = '', setGallery = [], members = []) {
-  const coverUrl = mediaUrl(cover);
-  for (const raw of setGallery || []) {
+/** Ordered, de-duplicated, image-only URLs. */
+function imageUrls(list = []) {
+  const out = [];
+  for (const raw of list) {
     const url = mediaUrl(raw);
-    if (url && !sameImageUrl(url, coverUrl)) return url;
+    if (!url || isVideoUrl(url)) continue;
+    if (out.some((u) => sameImageUrl(u, url))) continue;
+    out.push(url);
   }
-  for (const m of members || []) {
-    for (const raw of [m.image, m.heroUrl, ...(Array.isArray(m.gallery) ? m.gallery : [])]) {
-      const url = mediaUrl(raw);
-      if (url && !sameImageUrl(url, coverUrl) && !/\.(mp4|webm|mov)(\?|$)/i.test(url)) {
-        return url;
-      }
-    }
-  }
-  return '';
+  return out;
+}
+
+/**
+ * The single rule for card images (cover + hover both come from this list):
+ * active colour's gallery (its hero first) → else set gallery → else set image.
+ * Cover = images[0], hover = images[1].
+ */
+function cardImagesFor(colour, setGallery = [], fallbackImage = '') {
+  const colourImages = imageUrls([colour?.heroUrl, ...(colour?.gallery || [])]);
+  if (colourImages.length) return colourImages;
+  const setImages = imageUrls(setGallery);
+  if (setImages.length) return setImages;
+  return imageUrls([fallbackImage]);
 }
 
 function IconHeart({ filled = false, className = 'h-4 w-4 md:h-[1.2rem] md:w-[1.2rem]' }) {
@@ -185,21 +180,13 @@ export default function SetCard({ set, index = 0, className = '', showQuickView 
     ? displayMembers.some((m) => m.outOfStock)
     : !!set.outOfStock;
 
-  const fallbackGallery = Array.isArray(set.gallery) ? set.gallery : [];
-  // Only swap card cover when the selected colour has its own hero.
-  const images = activeColour?.heroUrl
-    ? galleryForColour(activeColour, fallbackGallery, set.image)
-    : galleryForColour(null, fallbackGallery, set.image);
-  const image = images[0] || set.image || '';
-  const hoverImage = useMemo(
-    () =>
-      resolveSetHoverImage(
-        image,
-        activeColour?.heroUrl ? images.slice(1) : fallbackGallery,
-        displayMembers,
-      ) || mediaUrl(set.hoverImage),
-    [image, images, fallbackGallery, activeColour?.heroUrl, displayMembers, set.hoverImage],
+  // Cover = first image, hover = second image, both from the same list.
+  const images = useMemo(
+    () => cardImagesFor(activeColour, set.setGallery ?? set.gallery, set.image),
+    [activeColour, set.setGallery, set.gallery, set.image],
   );
+  const image = images[0] || '';
+  const hoverImage = images[1] || '';
 
   const bagBusy = bagPhase !== 'idle';
   const bagCollapsed = bagPhase === 'morph' || bagPhase === 'flying';
