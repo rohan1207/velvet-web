@@ -138,8 +138,7 @@ export default function SetCard({ set, index = 0, className = '', showQuickView 
         isPrimary: c.isPrimary === true,
       }))
       .filter((c) => c.label);
-    // Always show swatches when 2+ colours exist (hero optional — price still switches).
-    return sortByColourPriority(normalized.length > 1 ? normalized : [], (c) => c.label);
+    return sortByColourPriority(normalized, (c) => c.label);
   }, [set.colourVariants]);
 
   const defaultSlug = colourVariants[0]?.slug || '';
